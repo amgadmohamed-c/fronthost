@@ -1,0 +1,202 @@
+/* Landing FramedHero scene layout: only when the GSAP scene will actually run (JS + full motion).
+   Without it (reduced motion, no JS) the hero renders framed and the trophy wall is a static hang. */
+@custom-variant scene (@media (scripting: enabled) and (prefers-reduced-motion: no-preference));
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-accent-soft); color: var(--color-fg); }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  dialog::backdrop { background: var(--color-overlay); }
+}
+
+@layer components {
+  /* Thin pitch-line hairline used on panels */
+  .panel {
+    background: var(--color-elevated);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+  }
+  /* Faintest lift on hover for interactive cards */
+  .card-hover {
+    transition: box-shadow var(--dur-quick) var(--ease-out-expo), border-color var(--dur-quick) var(--ease-out-expo);
+  }
+  .card-hover:hover {
+    border-color: var(--color-line-strong);
+    box-shadow: 0 1px 2px rgb(17 22 19 / 0.04), 0 6px 16px -8px rgb(17 22 19 / 0.08);
+  }
+  /* Pre-hide elements a GSAP intro will reveal (JS + motion only); CSS fallback reveals after 2.5s. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .js-pre { visibility: hidden; animation: js-pre-reveal 0s 2.5s forwards; }
+  }
+  @keyframes js-pre-reveal { to { visibility: visible; } }
+  .skeleton {
+    background: linear-gradient(90deg, var(--color-surface-hover) 0%, #e9ece6 50%, var(--color-surface-hover) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+    border-radius: 10px;
+  }
+  /* SVG line-draw: give shapes pathLength="1" and --i for stagger */
+  .draw-lines :is(path, line, rect, circle) {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw var(--dur-reveal) var(--ease-out-expo) forwards;
+    animation-delay: calc(var(--i, 0) * 70ms + var(--draw-delay, 0ms));
+  }
+
+  /* ---------- Night stage (market): the one in-app night surface ----------
+     .night-stage = the surface itself (bg, chalk ink, mint focus ring).
+     .night-theme = remaps the semantic tokens for a subtree so shared primitives (Button, Badge,
+     TextField, EmptyState, ErrorState, Skeleton) render AA-correct on night. Keep light content
+     (PlayerCard, dialogs) outside .night-theme. */
+  .night-stage {
+    background: var(--color-night);
+    color: var(--color-chalk);
+    color-scheme: dark;
+    border-radius: var(--radius-panel);
+  }
+  .night-stage :focus-visible { outline-color: var(--color-night-accent); }
+  .night-stage .skeleton {
+    background: linear-gradient(90deg, var(--color-night-raised) 0%, var(--color-night-line) 50%, var(--color-night-raised) 100%);
+    background-size: 200% 100%;
+  }
+  .night-theme {
+    --color-bg: var(--color-night);
+    --color-fg: var(--color-chalk);
+    --color-muted: var(--color-chalk-muted);
+    --color-subtle: var(--color-chalk-muted);
+    --color-line: var(--color-night-line);
+    --color-line-strong: color-mix(in oklab, var(--color-night-line), var(--color-chalk) 22%);
+    --color-surface: var(--color-night-raised);
+    --color-surface-hover: var(--color-night-raised);
+    --color-elevated: color-mix(in oklab, var(--color-night-raised), var(--color-chalk) 10%);
+    --color-primary: var(--color-night-accent);
+    --color-primary-pressed: var(--color-chalk);
+    --color-primary-ink: var(--color-night);
+    --color-accent-soft: color-mix(in oklab, var(--color-night-accent) 14%, var(--color-night));
+    --color-danger: color-mix(in srgb, #c8423b 55%, var(--color-chalk)); /* = base danger lifted toward chalk (6.4:1 on night) */
+    --color-amber-ink: color-mix(in srgb, var(--color-amber) 55%, var(--color-chalk));
+    --color-success-ink: var(--color-night-accent);
+    --color-pitch-line: var(--color-night-line);
+    color: var(--color-chalk);
+  }
+
+  /* Market picker posters: slanted parallelograms. --sl = horizontal slant in px (~12deg). */
+  .poster-row {
+    --g: 12px;
+    --sl: 22px;
+    --cols: 1;
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 18px;
+  }
+  .poster {
+    position: relative;
+    flex: 0 0 calc((100% + (var(--cols) - 1) * (var(--sl) - var(--g))) / var(--cols));
+    transition: opacity var(--dur-quick) var(--ease-out-expo);
+  }
+  .poster-shape { clip-path: polygon(var(--sl) 0, 100% 0, calc(100% - var(--sl)) 100%, 0 100%); }
+  .poster-row:has(> .poster:is(:hover, :focus-within)) > .poster:not(:hover, :focus-within) { opacity: 0.7; }
+  .poster .hover-draw { stroke-dasharray: 1; stroke-dashoffset: 0; }
+  .poster:is(:hover, :focus-within) .hover-draw { animation: draw var(--dur-reveal) var(--ease-out-expo) both; }
+  @media (width >= 40rem) {
+    .poster-row { --sl: 40px; --cols: 2; row-gap: 64px; }
+    .poster:nth-child(even) { margin-left: calc(var(--g) - var(--sl)); }
+  }
+  @media (width >= 64rem) {
+    .poster-row { --sl: 52px; --cols: 4; flex-wrap: nowrap; }
+    .poster + .poster { margin-left: calc(var(--g) - var(--sl)); }
+  }
+  /* ---------- Landing preloader + FramedHero ---------- */
+  /* The preloader overlay shows only when the inline intro script says so (every load of /, full motion only). */
+  :root[data-intro="on"] { overflow: hidden; scrollbar-gutter: stable; }
+  /* Film grain over the hero plate: one rasterised noise tile, never re-filtered while the plate resizes. */
+  .film-grain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 180px;
+    mix-blend-mode: overlay;
+    opacity: 0.28;
+    pointer-events: none;
+  }
+  /* Wordmark progress letters: outline (unlit) -> accent (this shot) -> chalk (developed). */
+  .mark-letter {
+    color: transparent;
+    -webkit-text-stroke: var(--stroke, 1.5px) color-mix(in srgb, var(--color-chalk) 28%, transparent);
+    transition: color var(--dur-quick) ease, -webkit-text-stroke-color var(--dur-quick) ease;
+  }
+  .mark-letter[data-state="now"] { color: var(--color-night-accent); -webkit-text-stroke-color: transparent; }
+  .mark-letter[data-state="lit"] { color: var(--color-chalk); -webkit-text-stroke-color: transparent; }
+
+  /* FramedHero geometry. --fw = framed print width (3:2), --pad = paper mat, --u = trophy-wall artboard
+     unit (1440x900 design px, fitted to the viewport). The plate tween measures .fh-slot, so CSS owns layout. */
+  .fh-vars {
+    --pad: 16px;
+    --fw: max(200px, min(calc(100vw - 80px), 560px, calc((100svh - 440px) * 1.5)));
+    --u: calc(min(100vw, 160svh) / 1440);
+  }
+  .fh-slot {
+    box-sizing: border-box;
+    width: calc(var(--fw) + 2 * var(--pad));
+    height: calc(var(--fw) / 1.5 + 2 * var(--pad));
+    padding: var(--pad);
+  }
+  .fh-measure { max-width: calc(var(--fw) + 2 * var(--pad)); }
+  @media (width >= 64rem) {
+    .fh-vars { --pad: 28px; --fw: min(43vw, 69svh); }
+    .fh-measure { max-width: none; }
+    /* flanking words sit a third of the way down the mat, like the approved comp */
+    .fh-flank { margin-top: calc(43px + (var(--fw) / 1.5 + 2 * var(--pad)) * 0.33); }
+  }
+
+  .stagger { animation-delay: calc(var(--i, 0) * var(--stagger)); }
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+
+  /* Scroll-driven reveal where supported (progressive, no JS) */
+  @supports (animation-timeline: view()) {
+    .reveal-on-scroll {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-drift, .reveal-on-scroll { animation: none !important; }
+  /* Pre-hide elements a GSAP intro will reveal (JS + motion only); CSS fallback reveals after 2.5s. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .js-pre { visibility: hidden; animation: js-pre-reveal 0s 2.5s forwards; }
+  }
+  @keyframes js-pre-reveal { to { visibility: visible; } }
+  .skeleton { animation: none; }
+}

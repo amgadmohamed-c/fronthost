@@ -1,0 +1,26 @@
+import type { MyTeam, SignablePlayer } from "../domain/types";
+
+export interface SignPlayerInput {
+  player: SignablePlayer;
+  /** the player they replace when the squad is full (same line, so the formation still holds) */
+  playerOutId?: string;
+  /** one key per signing attempt: the API replays a duplicate instead of charging it twice */
+  idempotencyKey: string;
+}
+
+export interface CreateTeamInput {
+  name: string;
+}
+
+export interface TeamRepository {
+  /** null = the signed-in user has no team in this league yet */
+  getMyTeam(leagueId: string): Promise<MyTeam | null>;
+  /**
+   * POST /leagues/{leagueId}/teams: enter the league with an empty squad, then sign players from the
+   * market. Rejected with LEAGUE_NOT_ACTIVE while the league is still a draft.
+   */
+  createTeam(leagueId: string, input: CreateTeamInput): Promise<MyTeam>;
+  setCaptain(leagueId: string, playerId: string): Promise<MyTeam>;
+  /** transfer window action: the repository seats the player and returns the refreshed team */
+  signPlayer(leagueId: string, input: SignPlayerInput): Promise<MyTeam>;
+}

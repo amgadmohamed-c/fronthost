@@ -1,0 +1,380 @@
+{
+  "version": 3,
+  "pages404": true,
+  "appType": "app",
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "priority": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    }
+  ],
+  "headers": [],
+  "onMatchHeaders": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/leagues/[leagueId]",
+      "regex": "^/leagues/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId].segments/leagues/$d$leagueId$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)\\.segments/leagues/\\$d\\$leagueId(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/activity",
+      "regex": "^/leagues/([^/]+?)/activity(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/activity(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/activity.segments/leagues/$d$leagueId/activity$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/activity\\.segments/leagues/\\$d\\$leagueId/activity(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/admin",
+      "regex": "^/leagues/([^/]+?)/admin(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/admin(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/admin.segments/leagues/$d$leagueId/admin$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/admin\\.segments/leagues/\\$d\\$leagueId/admin(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/cards",
+      "regex": "^/leagues/([^/]+?)/cards(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/cards(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/cards.segments/leagues/$d$leagueId/cards$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/cards\\.segments/leagues/\\$d\\$leagueId/cards(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/gameweeks",
+      "regex": "^/leagues/([^/]+?)/gameweeks(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/gameweeks(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/gameweeks.segments/leagues/$d$leagueId/gameweeks$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/gameweeks\\.segments/leagues/\\$d\\$leagueId/gameweeks(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/gameweeks/[gameweekId]",
+      "regex": "^/leagues/([^/]+?)/gameweeks/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId",
+        "nxtPgameweekId": "nxtPgameweekId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/gameweeks/(?<nxtPgameweekId>[^/]+?)(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/gameweeks/[gameweekId].segments/leagues/$d$leagueId/gameweeks/$d$gameweekId$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/gameweeks/(?<nxtPgameweekId>[^/]+?)\\.segments/leagues/\\$d\\$leagueId/gameweeks/\\$d\\$gameweekId(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId",
+            "nxtPgameweekId": "nxtPgameweekId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/leaderboard",
+      "regex": "^/leagues/([^/]+?)/leaderboard(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/leaderboard(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/leaderboard.segments/leagues/$d$leagueId/leaderboard$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/leaderboard\\.segments/leagues/\\$d\\$leagueId/leaderboard(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/market",
+      "regex": "^/leagues/([^/]+?)/market(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/market(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/market.segments/leagues/$d$leagueId/market$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/market\\.segments/leagues/\\$d\\$leagueId/market(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/matches",
+      "regex": "^/leagues/([^/]+?)/matches(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/matches(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/matches.segments/leagues/$d$leagueId/matches$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/matches\\.segments/leagues/\\$d\\$leagueId/matches(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/matches/[matchId]",
+      "regex": "^/leagues/([^/]+?)/matches/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId",
+        "nxtPmatchId": "nxtPmatchId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/matches/(?<nxtPmatchId>[^/]+?)(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/matches/[matchId].segments/leagues/$d$leagueId/matches/$d$matchId$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/matches/(?<nxtPmatchId>[^/]+?)\\.segments/leagues/\\$d\\$leagueId/matches/\\$d\\$matchId(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId",
+            "nxtPmatchId": "nxtPmatchId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/meetups",
+      "regex": "^/leagues/([^/]+?)/meetups(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/meetups(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/meetups.segments/leagues/$d$leagueId/meetups$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/meetups\\.segments/leagues/\\$d\\$leagueId/meetups(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/players",
+      "regex": "^/leagues/([^/]+?)/players(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/players(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/players.segments/leagues/$d$leagueId/players$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/players\\.segments/leagues/\\$d\\$leagueId/players(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/settings",
+      "regex": "^/leagues/([^/]+?)/settings(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/settings(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/settings.segments/leagues/$d$leagueId/settings$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/settings\\.segments/leagues/\\$d\\$leagueId/settings(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/team",
+      "regex": "^/leagues/([^/]+?)/team(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/team(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/team.segments/leagues/$d$leagueId/team$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/team\\.segments/leagues/\\$d\\$leagueId/team(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId"
+          }
+        }
+      ]
+    },
+    {
+      "page": "/leagues/[leagueId]/[section]",
+      "regex": "^/leagues/([^/]+?)/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPleagueId": "nxtPleagueId",
+        "nxtPsection": "nxtPsection"
+      },
+      "namedRegex": "^/leagues/(?<nxtPleagueId>[^/]+?)/(?<nxtPsection>[^/]+?)(?:/)?$",
+      "prefetchSegmentDataRoutes": [
+        {
+          "destination": "/leagues/[leagueId]/[section].segments/leagues/$d$leagueId/$d$section$segment",
+          "source": "^/leagues/(?<nxtPleagueId>[^/]+?)/(?<nxtPsection>[^/]+?)\\.segments/leagues/\\$d\\$leagueId/\\$d\\$section(?<segment>/__PAGE__\\.segment\\.rsc|\\.segment\\.rsc)(?:/)?$",
+          "routeKeys": {
+            "nxtPleagueId": "nxtPleagueId",
+            "nxtPsection": "nxtPsection"
+          }
+        }
+      ]
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_global-error",
+      "regex": "^/_global\\-error(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_global\\-error(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/favicon.ico",
+      "regex": "^/favicon\\.ico(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/favicon\\.ico(?:/)?$"
+    },
+    {
+      "page": "/forgot-password",
+      "regex": "^/forgot\\-password(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/forgot\\-password(?:/)?$"
+    },
+    {
+      "page": "/leagues",
+      "regex": "^/leagues(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/leagues(?:/)?$"
+    },
+    {
+      "page": "/leagues/join",
+      "regex": "^/leagues/join(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/leagues/join(?:/)?$"
+    },
+    {
+      "page": "/login",
+      "regex": "^/login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/login(?:/)?$"
+    },
+    {
+      "page": "/register",
+      "regex": "^/register(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/register(?:/)?$"
+    },
+    {
+      "page": "/reset-password",
+      "regex": "^/reset\\-password(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/reset\\-password(?:/)?$"
+    },
+    {
+      "page": "/verify-email",
+      "regex": "^/verify\\-email(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/verify\\-email(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments",
+    "clientParamParsing": true,
+    "dynamicRSCPrerender": true
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  },
+  "ppr": {
+    "chain": {
+      "headers": {
+        "next-resume": "1"
+      }
+    }
+  }
+}

@@ -1,0 +1,3 @@
+module.exports=[80912,a=>{"use strict";var b=a.i(61300);a.i(35883);var c=a.i(96307);a.s(["default",0,function(){return(0,b.jsxs)(c.B,{label:"Loading",className:"space-y-4",children:[(0,b.jsx)(c.l,{className:"h-10 w-72 max-w-full"}),(0,b.jsx)(c.l,{className:"h-72 w-full rounded-panel"})]})}])},50443,function(a){a.n(a.i(80912))}];
+
+//# sourceMappingURL=src_app_leagues_%5BleagueId%5D_loading_tsx_0qigz6ou6z1l4._.js.map

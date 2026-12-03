@@ -1,0 +1,120 @@
+/*
+ * Clean Pitch — design tokens (single source of truth). Supersedes blueprint §2 palette.
+ * Light, white-based, one accent (pitch green). Night is for the landing hero/stadium and the market
+ * stage (`.night-stage` / `.night-theme` in base.css). Night-family text pairs (AA on night / night-raised):
+ * chalk 13.4 / 10.8, chalk-muted 7.8 / 6.3, night-accent 10.1 / 8.2. night-line is for hairlines only.
+ * Tailwind v4 reads @theme: --color-bg -> bg-bg, text-fg, border-line, rounded-panel, ease-out-expo ...
+ */
+@theme {
+  --color-bg: #f6f7f4;
+  --color-elevated: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f0f2ee;
+  --color-line: #e4e7e1;
+  --color-line-strong: #cdd3cb;
+  --color-fg: #111613;
+  --color-muted: #5e6a62;
+  --color-subtle: #8a948c;
+  --color-primary: #1f7a4d;
+  --color-primary-pressed: #17633e;
+  --color-primary-ink: #ffffff;
+  --color-accent-soft: #e8f3ec;
+  --color-amber: #c77c1a;
+  --color-amber-ink: #8a5410;
+  --color-danger: #c8423b;
+  --color-success: #2e8b57;
+  --color-success-ink: #23704a;
+  --color-night: #0e2a1d;
+  --color-night-accent: #9fe0b8;
+  --color-night-raised: #163b2a;
+  --color-night-line: #2c5a43;
+  --color-chalk: #f3efe4;
+  --color-chalk-muted: #a9bdb0;
+  --color-pitch: #eaf4ec;
+  --color-pitch-line: #cfe3d4;
+  --color-overlay: rgb(17 22 19 / 0.36);
+  /* Landing trophy wall (preloader + FramedHero only): the darkroom, the print and the silverware. */
+  --color-night-deep: #0b1a12;
+  --color-print: #07110b;
+  --color-mat: #f4f2ec;
+  --color-shutter: #0b100d;
+  --color-shutter-edge: #2a382f;
+  --color-gold: #e2b45a;
+  --color-gold-deep: #b8862f;
+  --color-gold-light: #f8e6b4;
+  --color-gold-ink: #2a2414;
+
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* landing only: italic accents ("framed.", "kept.") and the camera readouts */
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --shadow-print: 0 30px 80px rgb(0 0 0 / 0.4);
+  --shadow-print-sm: 0 20px 50px rgb(0 0 0 / 0.4);
+
+  --radius-panel: 16px;
+  --radius-control: 12px;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-quart: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+
+  --animate-rise: rise var(--dur-standard) var(--ease-out-expo) both;
+  --animate-fade: fade var(--dur-standard) var(--ease-out-expo) both;
+  --animate-draw: draw var(--dur-reveal) var(--ease-out-expo) both;
+  --animate-pop: pop var(--dur-quick) var(--ease-out-expo) both;
+  --animate-pulse-star: pulse-star 600ms var(--ease-out-expo) both;
+  --animate-drift: drift var(--dur-ambient) ease-in-out infinite alternate;
+}
+
+:root {
+  /* motion tokens (§6) */
+  --dur-instant: 120ms;
+  --dur-quick: 200ms;
+  --dur-standard: 320ms;
+  --dur-reveal: 900ms;
+  --dur-ambient: 14s;
+  --stagger: 45ms;
+  color-scheme: light;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.6); }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes pulse-star {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(31 122 77 / 0.35); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); box-shadow: 0 0 0 10px rgb(31 122 77 / 0); }
+}
+@keyframes drift {
+  from { transform: translate3d(-3%, -2%, 0) scale(1); }
+  to { transform: translate3d(3%, 2%, 0) scale(1.08); }
+}
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+}
+@keyframes grow-y {
+  from { transform: scaleY(0); }
+}
+/* Market select: featured card enters from the swap direction (--dir: 1 next, -1 prev). */
+@keyframes card-in {
+  from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 56px)) rotate(calc(var(--dir, 1) * 5deg)) scale(0.92); }
+}
+/* Market select: the card hops on a confirmed signing. */
+@keyframes card-sign {
+  30% { transform: translateY(-14px) scale(1.04); }
+}

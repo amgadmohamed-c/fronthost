@@ -1,0 +1,4905 @@
+openapi: 3.0.0
+paths:
+  /api/v1/health:
+    get:
+      operationId: HealthController_live
+      parameters: []
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveResponseDto'
+      tags:
+        - health
+  /api/v1/health/ready:
+    get:
+      operationId: HealthController_ready
+      parameters: []
+      responses:
+        '200':
+          description: Database reachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyResponseDto'
+        '503':
+          description: Database unavailable
+      tags:
+        - health
+  /api/v1/auth/register:
+    post:
+      operationId: AuthController_register
+      summary: Create an account and start a session
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '201':
+          description: Account created; a verification email is sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponseDto'
+      tags:
+        - auth
+  /api/v1/auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponseDto'
+      tags:
+        - auth
+  /api/v1/auth/refresh:
+    post:
+      operationId: AuthController_refresh
+      summary: >-
+        Rotate the refresh token. Reusing an old one revokes the whole session
+        chain.
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshDto'
+      responses:
+        '200':
+          description: New token pair; the old refresh token is invalidated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPairResponseDto'
+      tags:
+        - auth
+  /api/v1/auth/logout:
+    post:
+      operationId: AuthController_logout
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutDto'
+      responses:
+        '204':
+          description: Session chain revoked
+      tags:
+        - auth
+      security:
+        - bearer: []
+  /api/v1/auth/logout-all:
+    post:
+      operationId: AuthController_logoutAll
+      parameters: []
+      responses:
+        '204':
+          description: Every session of the user revoked
+      tags:
+        - auth
+      security:
+        - bearer: []
+  /api/v1/auth/verify-email:
+    post:
+      operationId: AuthController_verifyEmail
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailDto'
+      responses:
+        '204':
+          description: Email verified
+      tags:
+        - auth
+  /api/v1/auth/resend-verification:
+    post:
+      operationId: AuthController_resend
+      parameters: []
+      responses:
+        '204':
+          description: A new verification email has been queued (no-op if already verified)
+      tags:
+        - auth
+      security:
+        - bearer: []
+  /api/v1/auth/forgot-password:
+    post:
+      operationId: AuthController_forgot
+      summary: Always 204, whether or not the email exists
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordDto'
+      responses:
+        '204':
+          description: Always 204, whether or not the email exists
+      tags:
+        - auth
+  /api/v1/auth/reset-password:
+    post:
+      operationId: AuthController_reset
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordDto'
+      responses:
+        '204':
+          description: Password changed; all existing sessions revoked
+      tags:
+        - auth
+  /api/v1/auth/change-password:
+    post:
+      operationId: AuthController_change
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordDto'
+      responses:
+        '204':
+          description: Password changed; every other device signed out
+      tags:
+        - auth
+      security:
+        - bearer: []
+  /api/v1/users/me:
+    get:
+      operationId: UsersController_me
+      parameters: []
+      responses:
+        '200':
+          description: The authenticated user with their profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponseDto'
+      tags:
+        - users
+      security:
+        - bearer: []
+    patch:
+      operationId: UsersController_update
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileDto'
+      responses:
+        '200':
+          description: The updated profile (username may be null if never claimed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponseDto'
+      tags:
+        - users
+      security:
+        - bearer: []
+  /api/v1/leagues:
+    post:
+      operationId: LeaguesController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLeagueDto'
+      responses:
+        '201':
+          description: League created; the caller becomes OWNER and receives an invite code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueWithRoleResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+    get:
+      operationId: LeaguesController_mine
+      parameters: []
+      responses:
+        '200':
+          description: >-
+            Leagues the caller is an active member of (invite codes are not
+            included)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeagueWithRoleResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/join:
+    post:
+      operationId: LeaguesController_join
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinLeagueDto'
+      responses:
+        '200':
+          description: Joined the league as MEMBER (or rejoined with role reset)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueWithRoleResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}:
+    get:
+      operationId: LeaguesController_get
+      parameters: []
+      responses:
+        '200':
+          description: League details; inviteCode included for ADMIN/OWNER only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueWithRoleResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+    patch:
+      operationId: LeaguesController_update
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLeagueDto'
+      responses:
+        '200':
+          description: Updated league (no role or invite code in the response)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/invite-code/rotate:
+    post:
+      operationId: LeaguesController_rotate
+      parameters: []
+      responses:
+        '200':
+          description: New invite code; the previous one is invalidated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteCodeResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/activate:
+    post:
+      operationId: LeaguesController_activate
+      parameters: []
+      responses:
+        '200':
+          description: League moved to ACTIVE; initial rule version published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/archive:
+    post:
+      operationId: LeaguesController_archive
+      parameters: []
+      responses:
+        '200':
+          description: League moved to ARCHIVED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeagueResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/transfer-ownership:
+    post:
+      operationId: LeaguesController_transfer
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferOwnershipDto'
+      responses:
+        '204':
+          description: Ownership transferred; the previous owner becomes ADMIN
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/leave:
+    post:
+      operationId: LeaguesController_leave
+      parameters: []
+      responses:
+        '204':
+          description: Membership deactivated (owners must transfer ownership first)
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/members:
+    get:
+      operationId: LeaguesController_members
+      parameters: []
+      responses:
+        '200':
+          description: Active members (leftAt = null), oldest join first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeagueMemberResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/members/{userId}/role:
+    patch:
+      operationId: LeaguesController_setRole
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetRoleDto'
+      responses:
+        '200':
+          description: The member’s new role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetRoleResponseDto'
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/members/{userId}:
+    delete:
+      operationId: LeaguesController_remove
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Member removed from the league
+      tags:
+        - leagues
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/rules:
+    get:
+      operationId: LeagueRulesController_current
+      summary: >-
+        Current effective rules (latest published version, or global defaults if
+        none yet)
+      parameters: []
+      responses:
+        '200':
+          description: >-
+            Effective rules; version 0 / published=false when falling back to
+            global defaults
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersionResponseDto'
+      tags:
+        - league-rules
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/rules/versions:
+    get:
+      operationId: LeagueRulesController_versions
+      parameters: []
+      responses:
+        '200':
+          description: >-
+            Immutable version history, newest first (summaries without the
+            resolved snapshot)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RuleVersionSummaryDto'
+      tags:
+        - league-rules
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/rules/versions/{versionId}:
+    get:
+      operationId: LeagueRulesController_version
+      parameters:
+        - name: versionId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A single published rule version with its resolved snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersionResponseDto'
+      tags:
+        - league-rules
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/rules/preview:
+    post:
+      operationId: LeagueRulesController_preview
+      summary: Validate overrides and show the resolved result without saving
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleOverridesDto'
+      responses:
+        '200':
+          description: Resolved result of the overrides; nothing is persisted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulePreviewResponseDto'
+      tags:
+        - league-rules
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/rules/overrides:
+    put:
+      operationId: LeagueRulesController_publish
+      summary: >-
+        Publish a new immutable rule version. Applies to gameweeks created
+        afterwards.
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuleOverridesDto'
+      responses:
+        '200':
+          description: The newly published version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleVersionResponseDto'
+      tags:
+        - league-rules
+      security:
+        - bearer: []
+  /api/v1/rules/defaults:
+    get:
+      operationId: RulesController_defaults
+      summary: Global default rule configuration (public, read-only)
+      parameters: []
+      responses:
+        '200':
+          description: The built-in defaults and their canonical hash
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlobalRuleDefaultsResponseDto'
+      tags:
+        - rules
+  /api/v1/leagues/{leagueId}/players:
+    get:
+      operationId: PlayersController_list
+      parameters:
+        - name: q
+          required: false
+          in: query
+          schema:
+            maxLength: 60
+            type: string
+        - name: includeArchived
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            type: number
+        - name: page
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            type: number
+      responses:
+        '200':
+          description: >-
+            Paginated player list (filter by position, eligibility, name;
+            archived excluded by default)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerListResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+    post:
+      operationId: PlayersController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlayerDto'
+      responses:
+        '201':
+          description: Player created (ADMIN_CREATED source, ELIGIBLE by default)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/players/{playerId}:
+    get:
+      operationId: PlayersController_get
+      parameters:
+        - name: playerId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+    patch:
+      operationId: PlayersController_update
+      parameters:
+        - name: playerId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlayerDto'
+      responses:
+        '200':
+          description: >-
+            Player updated; position/price/rating changes are recorded in
+            history tables
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/players/{playerId}/archive:
+    post:
+      operationId: PlayersController_archive
+      parameters:
+        - name: playerId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Soft-deleted player; already-archived players return unchanged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/applications:
+    post:
+      operationId: PlayersController_apply
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyDto'
+      responses:
+        '201':
+          description: Application submitted (PENDING); one pending application per user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+    get:
+      operationId: PlayersController_listApps
+      parameters: []
+      responses:
+        '200':
+          description: >-
+            All applications (optionally filtered by status) with applicant
+            summaries, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminApplicationItemDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/applications/mine:
+    get:
+      operationId: PlayersController_mine
+      parameters: []
+      responses:
+        '200':
+          description: The caller's own applications, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicationResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/applications/{applicationId}/approve:
+    post:
+      operationId: PlayersController_approve
+      parameters:
+        - name: applicationId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveApplicationDto'
+      responses:
+        '200':
+          description: Application approved; a linked player identity is created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproveApplicationResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/applications/{applicationId}/reject:
+    post:
+      operationId: PlayersController_reject
+      parameters:
+        - name: applicationId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionDto'
+      responses:
+        '200':
+          description: Application rejected with an optional decision note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RejectApplicationResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/players/{playerId}/link-requests:
+    post:
+      operationId: PlayersController_requestLink
+      parameters:
+        - name: playerId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '201':
+          description: Link request created (PENDING); never matched by name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkRequestResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/link-requests:
+    get:
+      operationId: PlayersController_listLinks
+      parameters: []
+      responses:
+        '200':
+          description: All link requests (optionally filtered by status), oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LinkRequestAdminItemDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/link-requests/{requestId}/approve:
+    post:
+      operationId: PlayersController_approveLink
+      parameters:
+        - name: requestId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Request approved; the player is linked to the requester and
+            competing requests are rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproveLinkResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/link-requests/{requestId}/reject:
+    post:
+      operationId: PlayersController_rejectLink
+      parameters:
+        - name: requestId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request rejected; the player stays unlinked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RejectLinkResponseDto'
+      tags:
+        - players
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks:
+    get:
+      operationId: GameweeksController_list
+      parameters: []
+      responses:
+        '200':
+          description: All gameweeks of the league, number ascending
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GameweekResponseDto'
+      tags:
+        - gameweeks
+      security:
+        - bearer: []
+    post:
+      operationId: GameweeksController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGameweekDto'
+      responses:
+        '201':
+          description: >-
+            Next sequential gameweek, created UPCOMING with the current rule
+            version frozen in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameweekResponseDto'
+      tags:
+        - gameweeks
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks/{gameweekId}:
+    get:
+      operationId: GameweeksController_get
+      parameters:
+        - name: gameweekId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameweekResponseDto'
+      tags:
+        - gameweeks
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks/{gameweekId}/open:
+    post:
+      operationId: GameweeksController_open
+      parameters:
+        - name: gameweekId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: UPCOMING → OPEN; at most one OPEN gameweek per league
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameweekResponseDto'
+      tags:
+        - gameweeks
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks/{gameweekId}/lock:
+    post:
+      operationId: GameweeksController_lock
+      parameters:
+        - name: gameweekId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            OPEN → LOCKED; every squad is snapshotted and the transfer market
+            closes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GameweekResponseDto'
+      tags:
+        - gameweeks
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/teams/me/cards:
+    get:
+      operationId: CardsController_mine
+      parameters: []
+      responses:
+        '200':
+          description: >-
+            The caller's card inventory (season grants plus admin grants),
+            oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MyCardResponseDto'
+      tags:
+        - cards
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/teams/me/cards/activate:
+    post:
+      operationId: CardsController_activate
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivateCardDto'
+      responses:
+        '200':
+          description: >-
+            Idempotent replay: this idempotencyKey was already used for the same
+            card
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivateCardResponseDto'
+        '201':
+          description: Card activated for the open gameweek
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivateCardResponseDto'
+      tags:
+        - cards
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/teams/me/cards/{usageId}/cancel:
+    post:
+      operationId: CardsController_cancel
+      parameters:
+        - name: usageId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Activation deleted and the card returned to the inventory (before
+            the deadline only)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelCardResponseDto'
+      tags:
+        - cards
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/teams/{teamId}/cards:
+    post:
+      operationId: CardsController_grant
+      parameters:
+        - name: teamId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantCardDto'
+      responses:
+        '201':
+          description: Extra card granted to a team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantCardResponseDto'
+      tags:
+        - cards
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/teams:
+    get:
+      operationId: TeamsController_list
+      parameters: []
+      responses:
+        '200':
+          description: All teams in the league, oldest first (no squad contents)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamSummaryResponseDto'
+      tags:
+        - teams
+      security:
+        - bearer: []
+    post:
+      operationId: TeamsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTeamDto'
+      responses:
+        '201':
+          description: >-
+            Team created with the rule-config starting budget; season cards
+            granted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamCreatedResponseDto'
+      tags:
+        - teams
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/teams/me:
+    get:
+      operationId: TeamsController_mine
+      parameters: []
+      responses:
+        '200':
+          description: >-
+            The caller’s team with its private squad and the currently open
+            gameweek
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyTeamResponseDto'
+      tags:
+        - teams
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/teams/me/transfers:
+    post:
+      operationId: TeamsController_transfer
+      summary: 201 = applied, 200 = idempotent replay of an earlier identical request
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferDto'
+      responses:
+        '200':
+          description: >-
+            Idempotent replay: this idempotencyKey was already used for the same
+            transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponseDto'
+        '201':
+          description: Transfer applied (new transfer ledger row)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponseDto'
+      tags:
+        - teams
+      security:
+        - bearer: []
+    get:
+      operationId: TeamsController_history
+      parameters: []
+      responses:
+        '200':
+          description: The caller’s transfer ledger, newest first, max 200
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransferResponseDto'
+      tags:
+        - teams
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/teams/me/captain:
+    put:
+      operationId: TeamsController_setCaptain
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCaptainDto'
+      responses:
+        '200':
+          description: Captain set or changed for the open gameweek
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetCaptainResponseDto'
+      tags:
+        - teams
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/reservations:
+    get:
+      operationId: ReservationsController_list
+      parameters: []
+      responses:
+        '200':
+          description: Reservations, newest first, max 100; members never see DRAFT rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReservationResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+    post:
+      operationId: ReservationsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservationDto'
+      responses:
+        '201':
+          description: Reservation created as DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/reservations/{id}:
+    get:
+      operationId: ReservationsController_get
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Single reservation; DRAFT rows are admin-only (404 for members)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+    patch:
+      operationId: ReservationsController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReservationDto'
+      responses:
+        '200':
+          description: Updated reservation; CANCELLED/CLOSED rows cannot be edited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/reservations/{id}/publish:
+    post:
+      operationId: ReservationsController_publish
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: DRAFT → PUBLISHED; RSVPs open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationTransitionResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/reservations/{id}/cancel:
+    post:
+      operationId: ReservationsController_cancel
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: DRAFT/PUBLISHED → CANCELLED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationTransitionResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/reservations/{id}/close:
+    post:
+      operationId: ReservationsController_close
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: PUBLISHED → CLOSED; RSVPs stop
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationTransitionResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/reservations/{id}/rsvp:
+    put:
+      operationId: ReservationsController_rsvp
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RsvpDto'
+      responses:
+        '200':
+          description: >-
+            RSVP recorded for the player linked to the caller (upsert, until the
+            deadline)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RsvpResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/reservations/{id}/responses:
+    get:
+      operationId: ReservationsController_responses
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Response counts and the caller’s own answer; admins additionally get
+            the per-player list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReservationResponsesResponseDto'
+      tags:
+        - reservations
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches:
+    get:
+      operationId: MatchesController_list
+      parameters: []
+      responses:
+        '200':
+          description: >-
+            Matches of the league (optionally filtered by gameweek), scheduledAt
+            ascending, max 200
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MatchResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+    post:
+      operationId: MatchesController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMatchDto'
+      responses:
+        '201':
+          description: Match created in SCHEDULED state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}:
+    get:
+      operationId: MatchesController_get
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Match detail; draft lineups are hidden (null) from members while
+            SCHEDULED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDetailResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/lineup:
+    put:
+      operationId: MatchesController_setLineup
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetLineupDto'
+      responses:
+        '200':
+          description: Draft lineups replaced for both sides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetLineupResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/finalize-lineup:
+    post:
+      operationId: MatchesController_finalize
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Draft lineups frozen; status becomes LINEUP_FINALIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/start:
+    post:
+      operationId: MatchesController_start
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status becomes IN_PROGRESS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/complete:
+    post:
+      operationId: MatchesController_complete
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteMatchDto'
+      responses:
+        '200':
+          description: Status becomes COMPLETED with the submitted score
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/cancel:
+    post:
+      operationId: MatchesController_cancel
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status becomes CANCELLED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/statistics/submissions:
+    post:
+      operationId: MatchesController_submit
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitStatsDto'
+      responses:
+        '201':
+          description: >-
+            Stat line appended (submissions are append-only; nothing is
+            overwritten)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsSubmissionResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+    get:
+      operationId: MatchesController_overview
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Per player: all submissions, whether they conflict, and what is
+            confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsOverviewResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/statistics/confirm:
+    post:
+      operationId: MatchesController_confirm
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmStatsDto'
+      responses:
+        '200':
+          description: >-
+            Submission confirmed as the official stat line (creates or revises
+            the MatchStatistic)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmStatsResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/statistics:
+    get:
+      operationId: MatchesController_confirmed
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Confirmed stat lines, playerId ascending
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConfirmedStatLineResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/score:
+    post:
+      operationId: MatchesController_score
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Confirmed stats turned into per-player base points; replayed=true if
+            already scored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreMatchResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/matches/{matchId}/points:
+    get:
+      operationId: MatchesController_points
+      parameters:
+        - name: matchId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Published per-player base points (match must be SCORED), highest
+            first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MatchPointsResponseDto'
+      tags:
+        - matches
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks/{gameweekId}/score:
+    post:
+      operationId: ScoringController_score
+      parameters:
+        - name: gameweekId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Team totals computed from frozen squad snapshots, captains, cards
+            and transfer penalties; re-runnable until finalized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreGameweekResponseDto'
+      tags:
+        - scoring
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks/{gameweekId}/finalize:
+    post:
+      operationId: ScoringController_finalize
+      parameters:
+        - name: gameweekId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Results published; members notified. Refuses if any calculation is
+            stale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinalizeGameweekResponseDto'
+      tags:
+        - scoring
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks/{gameweekId}/points:
+    get:
+      operationId: ScoringController_points
+      parameters:
+        - name: gameweekId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Ranked team totals; members only after FINALIZED, admins also while
+            SCORING
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GameweekTeamPointsResponseDto'
+      tags:
+        - scoring
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks/{gameweekId}/points/me:
+    get:
+      operationId: ScoringController_mine
+      parameters:
+        - name: gameweekId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            The caller's own total and breakdown, available as soon as the
+            gameweek is being scored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyGameweekPointsResponseDto'
+      tags:
+        - scoring
+      security:
+        - bearer: []
+  /api/v1/notifications:
+    get:
+      operationId: NotificationsController_list
+      parameters:
+        - name: unreadOnly
+          required: false
+          in: query
+          schema:
+            type: boolean
+        - name: limit
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            maximum: 100
+            type: number
+        - name: cursor
+          required: false
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cursor-paginated inbox, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponseDto'
+      tags:
+        - notifications
+      security:
+        - bearer: []
+  /api/v1/notifications/unread-count:
+    get:
+      operationId: NotificationsController_unread
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCountResponseDto'
+      tags:
+        - notifications
+      security:
+        - bearer: []
+  /api/v1/notifications/read-all:
+    post:
+      operationId: NotificationsController_readAll
+      parameters: []
+      responses:
+        '200':
+          description: Marks every unread notification as read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAllReadResponseDto'
+      tags:
+        - notifications
+      security:
+        - bearer: []
+  /api/v1/notifications/{id}/read:
+    post:
+      operationId: NotificationsController_read
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Idempotent; another user’s id is a 404
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkReadResponseDto'
+      tags:
+        - notifications
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/market/updates:
+    get:
+      operationId: MarketController_list
+      parameters: []
+      responses:
+        '200':
+          description: Market updates, newest period first; members only see PUBLISHED ones
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MarketUpdateSummaryDto'
+      tags:
+        - market
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/market/updates/{updateId}:
+    get:
+      operationId: MarketController_get
+      parameters:
+        - name: updateId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Full update with every price proposal; non-published updates are
+            admin-only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketUpdateDetailDto'
+      tags:
+        - market
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/market/updates/preview:
+    post:
+      operationId: MarketController_preview
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewMarketDto'
+      responses:
+        '200':
+          description: >-
+            Computed but not applied; older previews for other periods become
+            SUPERSEDED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketUpdateDetailDto'
+      tags:
+        - market
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/market/updates/{updateId}/publish:
+    post:
+      operationId: MarketController_publish
+      parameters:
+        - name: updateId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Previewed prices applied all-or-nothing; refused while a gameweek is
+            OPEN or prices went stale
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishMarketResponseDto'
+      tags:
+        - market
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/players/{playerId}/price-history:
+    get:
+      operationId: MarketController_history
+      parameters:
+        - name: playerId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: >-
+            Price changes for the player (market updates and admin edits),
+            newest first, max 100
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PriceHistoryEntryDto'
+      tags:
+        - market
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/leaderboard:
+    get:
+      operationId: LeaderboardController_standings
+      parameters:
+        - name: upToGameweek
+          required: false
+          in: query
+          schema:
+            minimum: 1
+            type: number
+      responses:
+        '200':
+          description: >-
+            Season standings from FINALIZED gameweeks only, with rank movement
+            vs the previous finalized gameweek
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandingsResponseDto'
+      tags:
+        - leaderboard
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/awards:
+    get:
+      operationId: LeaderboardController_awards
+      parameters: []
+      responses:
+        '200':
+          description: Weekly awards, newest gameweek first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AwardResponseDto'
+      tags:
+        - leaderboard
+      security:
+        - bearer: []
+  /api/v1/leagues/{leagueId}/gameweeks/{gameweekId}/award:
+    put:
+      operationId: LeaderboardController_setAward
+      parameters:
+        - name: gameweekId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAwardDto'
+      responses:
+        '200':
+          description: >-
+            Award set (or replaced) for a finalized gameweek; league members are
+            notified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetAwardResponseDto'
+      tags:
+        - leaderboard
+      security:
+        - bearer: []
+info:
+  title: Fantasy El Regala API
+  description: ''
+  version: '1'
+  contact: {}
+tags: []
+servers: []
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    LiveResponseDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+      required:
+        - status
+    ReadyResponseDto:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ready
+      required:
+        - status
+    RegisterDto:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        password:
+          type: string
+          maxLength: 128
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 50
+      required:
+        - email
+        - password
+        - displayName
+    AuthUserResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          example: player@example.com
+        emailVerified:
+          type: boolean
+          description: True once the email verification link has been used
+      required:
+        - id
+        - email
+        - emailVerified
+    AuthSessionResponseDto:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token (HS256), must be sent as Bearer token
+        accessTokenExpiresIn:
+          type: number
+          example: 3600
+          description: Lifetime of accessToken in seconds
+        refreshToken:
+          type: string
+          description: Opaque refresh token; rotate it via POST /auth/refresh
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+          description: Absolute expiry of refreshToken
+        user:
+          $ref: '#/components/schemas/AuthUserResponseDto'
+      required:
+        - accessToken
+        - accessTokenExpiresIn
+        - refreshToken
+        - refreshTokenExpiresAt
+        - user
+    LoginDto:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        password:
+          type: string
+          maxLength: 128
+      required:
+        - email
+        - password
+    RefreshDto:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          maxLength: 200
+      required:
+        - refreshToken
+    TokenPairResponseDto:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token (HS256), must be sent as Bearer token
+        accessTokenExpiresIn:
+          type: number
+          example: 3600
+          description: Lifetime of accessToken in seconds
+        refreshToken:
+          type: string
+          description: Opaque refresh token; rotate it via POST /auth/refresh
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+          description: Absolute expiry of refreshToken
+      required:
+        - accessToken
+        - accessTokenExpiresIn
+        - refreshToken
+        - refreshTokenExpiresAt
+    LogoutDto:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          maxLength: 200
+    VerifyEmailDto:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 200
+      required:
+        - token
+    ForgotPasswordDto:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+      required:
+        - email
+    ResetPasswordDto:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 200
+        newPassword:
+          type: string
+          maxLength: 128
+      required:
+        - token
+        - newPassword
+    ChangePasswordDto:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          maxLength: 128
+        newPassword:
+          type: string
+          maxLength: 128
+      required:
+        - currentPassword
+        - newPassword
+    UserProfileResponseDto:
+      type: object
+      properties:
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 50
+        username:
+          type: string
+          nullable: true
+          description: Unique handle; null until the user claims one
+        bio:
+          type: string
+          nullable: true
+          maxLength: 300
+      required:
+        - displayName
+    MeResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          example: player@example.com
+        emailVerified:
+          type: boolean
+          description: True once the email verification link has been used
+        profile:
+          nullable: true
+          description: Profile block; null if the profile row is missing
+          allOf:
+            - $ref: '#/components/schemas/UserProfileResponseDto'
+      required:
+        - id
+        - email
+        - emailVerified
+    UpdateProfileDto:
+      type: object
+      properties: {}
+    CreateLeagueDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 60
+        description:
+          type: string
+          maxLength: 500
+      required:
+        - name
+    LeagueWithRoleResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          nullable: true
+        status:
+          enum:
+            - DRAFT
+            - ACTIVE
+            - ARCHIVED
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        activatedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: Set when the league was activated
+        myRole:
+          enum:
+            - OWNER
+            - ADMIN
+            - MEMBER
+          type: string
+          description: The caller's role in this league
+        inviteCode:
+          type: string
+          description: >-
+            Invite code. Always present on create; on GET /leagues/:leagueId
+            only for ADMIN/OWNER
+      required:
+        - id
+        - name
+        - status
+        - ownerId
+        - createdAt
+        - myRole
+    JoinLeagueDto:
+      type: object
+      properties:
+        inviteCode:
+          type: string
+          maxLength: 32
+      required:
+        - inviteCode
+    UpdateLeagueDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 60
+        description:
+          type: string
+          maxLength: 500
+    LeagueResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          nullable: true
+        status:
+          enum:
+            - DRAFT
+            - ACTIVE
+            - ARCHIVED
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        activatedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: Set when the league was activated
+      required:
+        - id
+        - name
+        - status
+        - ownerId
+        - createdAt
+    InviteCodeResponseDto:
+      type: object
+      properties:
+        inviteCode:
+          type: string
+          description: Freshly generated invite code (the previous one no longer works)
+      required:
+        - inviteCode
+    TransferOwnershipDto:
+      type: object
+      properties:
+        userId:
+          type: string
+      required:
+        - userId
+    LeagueMemberResponseDto:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          enum:
+            - OWNER
+            - ADMIN
+            - MEMBER
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+        displayName:
+          type: string
+          nullable: true
+          description: Display name of the member; null if they have no profile
+      required:
+        - userId
+        - role
+        - joinedAt
+    SetRoleDto:
+      type: object
+      properties:
+        role:
+          type: object
+      required:
+        - role
+    SetRoleResponseDto:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          enum:
+            - OWNER
+            - ADMIN
+            - MEMBER
+          type: string
+      required:
+        - userId
+        - role
+    BudgetConfigDto:
+      type: object
+      properties:
+        initialBudgetUnits:
+          type: number
+          description: Starting budget in budget units
+      required:
+        - initialBudgetUnits
+    PositionRangeDto:
+      type: object
+      properties:
+        min:
+          type: number
+          minimum: 0
+          maximum: 5
+        max:
+          type: number
+          minimum: 0
+          maximum: 5
+      required:
+        - min
+        - max
+    PositionRangeSetDto:
+      type: object
+      properties:
+        GK:
+          $ref: '#/components/schemas/PositionRangeDto'
+        DEF:
+          $ref: '#/components/schemas/PositionRangeDto'
+        MID:
+          $ref: '#/components/schemas/PositionRangeDto'
+        ST:
+          $ref: '#/components/schemas/PositionRangeDto'
+      required:
+        - GK
+        - DEF
+        - MID
+        - ST
+    PositionConstraintsConfigDto:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        starters:
+          description: >-
+            Per-position min/max counts; applies to the 5 starters only (the
+            substitute is unconstrained)
+          allOf:
+            - $ref: '#/components/schemas/PositionRangeSetDto'
+      required:
+        - enabled
+        - starters
+    FormationConfigDto:
+      type: object
+      properties:
+        startersCount:
+          type: number
+          description: Literal number of starters (5)
+        maxSubstitutes:
+          type: number
+          minimum: 0
+          maximum: 1
+        positionConstraints:
+          $ref: '#/components/schemas/PositionConstraintsConfigDto'
+      required:
+        - startersCount
+        - maxSubstitutes
+        - positionConstraints
+    TransfersConfigDto:
+      type: object
+      properties:
+        freeTransfersPerGameweek:
+          type: number
+          minimum: 0
+          maximum: 10
+        extraTransferPenaltyPoints:
+          type: number
+          description: Points deducted per transfer beyond the free allowance
+        sellPricePolicy:
+          type: string
+          enum:
+            - CURRENT_MARKET_PRICE
+          description: Sell price always uses the current market price
+      required:
+        - freeTransfersPerGameweek
+        - extraTransferPenaltyPoints
+        - sellPricePolicy
+    CaptainConfigDto:
+      type: object
+      properties:
+        captainMultiplierBp:
+          type: number
+          description: Multiplier (basis points) applied to the captain’s points; 200 = x2
+        selfCaptainMultiplierBp:
+          type: number
+          description: Multiplier when the manager captains their own real-player identity
+        tripleCaptainMultiplierBp:
+          type: number
+          description: Multiplier for the Triple Captain card
+        tripleCaptainWithSelfCaptain:
+          type: string
+          enum:
+            - STACK
+            - NO_EFFECT
+          description: >-
+            STACK: self x triple; NO_EFFECT: card does nothing for a
+            self-captain
+      required:
+        - captainMultiplierBp
+        - selfCaptainMultiplierBp
+        - tripleCaptainMultiplierBp
+        - tripleCaptainWithSelfCaptain
+    PositionPointsSetDto:
+      type: object
+      properties:
+        GK:
+          type: number
+          description: Points for goalkeepers
+        DEF:
+          type: number
+          description: Points for defenders
+        MID:
+          type: number
+          description: Points for midfielders
+        ST:
+          type: number
+          description: Points for strikers
+      required:
+        - GK
+        - DEF
+        - MID
+        - ST
+    ScoringConfigDto:
+      type: object
+      properties:
+        appearance:
+          type: number
+          description: Points for appearing (centipoints)
+        substituteAppearance:
+          type: number
+          description: Points for a substitute appearance
+        goal:
+          description: Points per goal, by scorer position
+          allOf:
+            - $ref: '#/components/schemas/PositionPointsSetDto'
+        assist:
+          type: number
+        cleanSheet:
+          description: Points per clean sheet, by defender/midfielder position
+          allOf:
+            - $ref: '#/components/schemas/PositionPointsSetDto'
+        save:
+          type: number
+          description: Points per save
+        penaltySaved:
+          type: number
+          description: Points per penalty saved
+        goalConceded:
+          description: Points deducted per goal conceded, by position (values are <= 0)
+          allOf:
+            - $ref: '#/components/schemas/PositionPointsSetDto'
+        defensiveContribution:
+          type: number
+          description: Points for defensive contribution
+        yellowCard:
+          type: number
+          description: Points deducted per yellow card (<= 0)
+        redCard:
+          type: number
+          description: Points deducted per red card (<= 0)
+        ownGoal:
+          type: number
+          description: Points deducted per own goal (<= 0)
+      required:
+        - appearance
+        - substituteAppearance
+        - goal
+        - assist
+        - cleanSheet
+        - save
+        - penaltySaved
+        - goalConceded
+        - defensiveContribution
+        - yellowCard
+        - redCard
+        - ownGoal
+    CardAvailabilityDto:
+      type: object
+      properties:
+        TRIPLE_CAPTAIN:
+          type: boolean
+        WILDCARD:
+          type: boolean
+        FREE_HIT:
+          type: boolean
+        BENCH_BOOST:
+          type: boolean
+      required:
+        - TRIPLE_CAPTAIN
+        - WILDCARD
+        - FREE_HIT
+        - BENCH_BOOST
+    CardsConfigDto:
+      type: object
+      properties:
+        enabled:
+          description: Which card types are enabled
+          allOf:
+            - $ref: '#/components/schemas/CardAvailabilityDto'
+        maxActivePerGameweek:
+          type: number
+          minimum: 1
+          maximum: 4
+        incompatiblePairs:
+          type: array
+          description: >-
+            Pairs of card types that cannot be active in the same gameweek; each
+            entry is a 2-tuple of distinct types
+          items:
+            type: array
+            items:
+              type: string
+              enum:
+                - TRIPLE_CAPTAIN
+                - WILDCARD
+                - FREE_HIT
+                - BENCH_BOOST
+            minItems: 2
+            maxItems: 2
+      required:
+        - enabled
+        - maxActivePerGameweek
+        - incompatiblePairs
+    MarketConfigDto:
+      type: object
+      properties:
+        updateIntervalDays:
+          type: number
+          description: Days between price updates
+        priceAdjustmentBp:
+          type: number
+          description: Price move step in basis points
+        maxSingleAdjustmentBp:
+          type: number
+          description: Cap on a single price adjustment, in basis points
+        minPriceUnits:
+          type: number
+        maxPriceUnits:
+          type: number
+        upperThresholdCentipoints:
+          type: number
+          description: >-
+            Avg base points per match in the period >= this => price rise
+            (centipoints)
+        lowerThresholdCentipoints:
+          type: number
+          description: >-
+            Avg base points per match in the period <= this => price fall
+            (centipoints)
+      required:
+        - updateIntervalDays
+        - priceAdjustmentBp
+        - maxSingleAdjustmentBp
+        - minPriceUnits
+        - maxPriceUnits
+        - upperThresholdCentipoints
+        - lowerThresholdCentipoints
+    DeadlinesConfigDto:
+      type: object
+      properties:
+        transferLockMinutesBeforeFirstMatch:
+          type: number
+          description: Minutes before the gameweek’s first match when transfers lock
+        captainLockMinutesBeforeFirstMatch:
+          type: number
+          description: Minutes before the first match when captain changes lock
+        cardActivationLockMinutesBeforeFirstMatch:
+          type: number
+          description: Minutes before the first match when card activation locks
+      required:
+        - transferLockMinutesBeforeFirstMatch
+        - captainLockMinutesBeforeFirstMatch
+        - cardActivationLockMinutesBeforeFirstMatch
+    RuleConfigResponseDto:
+      type: object
+      properties:
+        budget:
+          $ref: '#/components/schemas/BudgetConfigDto'
+        formation:
+          $ref: '#/components/schemas/FormationConfigDto'
+        transfers:
+          $ref: '#/components/schemas/TransfersConfigDto'
+        captain:
+          $ref: '#/components/schemas/CaptainConfigDto'
+        scoring:
+          $ref: '#/components/schemas/ScoringConfigDto'
+        cards:
+          $ref: '#/components/schemas/CardsConfigDto'
+        market:
+          $ref: '#/components/schemas/MarketConfigDto'
+        deadlines:
+          $ref: '#/components/schemas/DeadlinesConfigDto'
+      required:
+        - budget
+        - formation
+        - transfers
+        - captain
+        - scoring
+        - cards
+        - market
+        - deadlines
+    RuleVersionResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: >-
+            Absent when the league has no published version yet (global defaults
+            apply)
+        version:
+          type: number
+          description: >-
+            Published version number; 0 when the league falls back to global
+            defaults
+        published:
+          type: boolean
+          description: >-
+            False when the league has no published version and global defaults
+            are returned
+        globalVersion:
+          type: number
+          description: Version of the global rule configuration this was resolved from
+        overrideVersion:
+          type: number
+          nullable: true
+          description: >-
+            Override row version this snapshot was built from; null when only
+            global defaults were used
+        snapshotHash:
+          type: string
+          description: >-
+            Canonical hash of the resolved config; used for
+            reproducibility/tamper checks
+        createdAt:
+          type: string
+          format: date-time
+          description: Publication time; absent in the global-defaults fallback
+        resolved:
+          $ref: '#/components/schemas/RuleConfigResponseDto'
+        overrides:
+          type: object
+          description: >-
+            Applied overrides: a partial copy of the RuleConfig shape (only
+            overridden fields present). {} when none.
+      required:
+        - version
+        - published
+        - globalVersion
+        - snapshotHash
+        - resolved
+        - overrides
+    RuleVersionSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: number
+        globalVersion:
+          type: number
+        overrideVersion:
+          type: number
+          nullable: true
+        snapshotHash:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdById:
+          type: string
+          format: uuid
+          description: User who published the version
+      required:
+        - id
+        - version
+        - globalVersion
+        - snapshotHash
+        - createdAt
+        - createdById
+    RuleOverridesDto:
+      type: object
+      properties:
+        overrides:
+          type: object
+      required:
+        - overrides
+    RulePreviewResponseDto:
+      type: object
+      properties:
+        globalVersion:
+          type: number
+          description: Version of the global config the overrides were resolved against
+        resolved:
+          $ref: '#/components/schemas/RuleConfigResponseDto'
+        snapshotHash:
+          type: string
+      required:
+        - globalVersion
+        - resolved
+        - snapshotHash
+    GlobalRuleDefaultsResponseDto:
+      type: object
+      properties:
+        config:
+          $ref: '#/components/schemas/RuleConfigResponseDto'
+        snapshotHash:
+          type: string
+      required:
+        - config
+        - snapshotHash
+    PlayerResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        leagueId:
+          type: string
+          format: uuid
+        linkedUserId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Fantasy account linked to this real player; null if unclaimed
+        name:
+          type: string
+        primaryPosition:
+          enum:
+            - GK
+            - DEF
+            - MID
+            - ST
+          type: string
+        secondaryPosition:
+          nullable: true
+          enum:
+            - GK
+            - DEF
+            - MID
+            - ST
+          type: string
+        ratingCenti:
+          type: number
+          description: Rating in centi-units (1000 = 10.00)
+        priceUnits:
+          type: number
+          description: Current market price in budget units
+        source:
+          enum:
+            - APPLICATION
+            - ADMIN_CREATED
+          type: string
+        eligibility:
+          enum:
+            - ELIGIBLE
+            - INELIGIBLE
+            - ARCHIVED
+          type: string
+        archived:
+          type: boolean
+          description: True once soft-deleted via the archive endpoint
+      required:
+        - id
+        - leagueId
+        - name
+        - primaryPosition
+        - ratingCenti
+        - priceUnits
+        - source
+        - eligibility
+        - archived
+    PlayerListResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlayerResponseDto'
+        total:
+          type: number
+          description: Total matching players (for pagination)
+        page:
+          type: number
+          description: Current page (1-based)
+        limit:
+          type: number
+          description: Page size used for this response
+      required:
+        - items
+        - total
+        - page
+        - limit
+    CreatePlayerDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 60
+        primaryPosition:
+          type: object
+        secondaryPosition:
+          type: object
+        ratingCenti:
+          type: number
+          minimum: 0
+          maximum: 1000
+        priceUnits:
+          type: number
+          minimum: 0
+        linkedUserId:
+          type: string
+      required:
+        - name
+        - primaryPosition
+        - ratingCenti
+        - priceUnits
+    UpdatePlayerDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 60
+        primaryPosition:
+          type: object
+        secondaryPosition:
+          type: object
+          nullable: true
+        ratingCenti:
+          type: number
+          minimum: 0
+          maximum: 1000
+        priceUnits:
+          type: number
+          minimum: 0
+        eligibility:
+          type: object
+        reason:
+          type: string
+          maxLength: 200
+    ApplyDto:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 300
+    ApplicationResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        leagueId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+          description: Applicant user
+        status:
+          enum:
+            - PENDING
+            - APPROVED
+            - REJECTED
+          type: string
+        note:
+          type: string
+          nullable: true
+        decisionNote:
+          type: string
+          nullable: true
+          description: Note left by the admin on rejection
+        decidedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: When an admin decided
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - leagueId
+        - userId
+        - status
+        - createdAt
+    ApplicationApplicantDto:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+          nullable: true
+          description: Applicant's display name; null if they have no profile
+      required:
+        - userId
+    AdminApplicationItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        leagueId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+          description: Applicant user
+        status:
+          enum:
+            - PENDING
+            - APPROVED
+            - REJECTED
+          type: string
+        note:
+          type: string
+          nullable: true
+        decisionNote:
+          type: string
+          nullable: true
+          description: Note left by the admin on rejection
+        decidedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: When an admin decided
+        createdAt:
+          type: string
+          format: date-time
+        applicant:
+          $ref: '#/components/schemas/ApplicationApplicantDto'
+      required:
+        - id
+        - leagueId
+        - userId
+        - status
+        - createdAt
+        - applicant
+    ApproveApplicationDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 60
+        primaryPosition:
+          type: object
+        secondaryPosition:
+          type: object
+        ratingCenti:
+          type: number
+          minimum: 0
+          maximum: 1000
+        priceUnits:
+          type: number
+          minimum: 0
+      required:
+        - primaryPosition
+        - ratingCenti
+        - priceUnits
+    ApproveApplicationResponseDto:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        player:
+          description: The player identity created for the applicant
+          allOf:
+            - $ref: '#/components/schemas/PlayerResponseDto'
+      required:
+        - applicationId
+        - player
+    DecisionDto:
+      type: object
+      properties:
+        decisionNote:
+          type: string
+          maxLength: 300
+    RejectApplicationResponseDto:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - REJECTED
+      required:
+        - applicationId
+        - status
+    LinkRequestResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        playerId:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - PENDING
+            - APPROVED
+            - REJECTED
+          type: string
+          description: New requests are always PENDING
+      required:
+        - id
+        - playerId
+        - status
+    LinkRequestPlayerDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+        - id
+        - name
+    LinkRequestRequesterDto:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+          nullable: true
+          description: Requester's display name; null if they have no profile
+      required:
+        - userId
+    LinkRequestAdminItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - PENDING
+            - APPROVED
+            - REJECTED
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        player:
+          $ref: '#/components/schemas/LinkRequestPlayerDto'
+        requester:
+          $ref: '#/components/schemas/LinkRequestRequesterDto'
+      required:
+        - id
+        - status
+        - createdAt
+        - player
+        - requester
+    ApproveLinkResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - APPROVED
+        playerId:
+          type: string
+          format: uuid
+          description: Player now linked to the requester
+        userId:
+          type: string
+          format: uuid
+      required:
+        - id
+        - status
+        - playerId
+        - userId
+    RejectLinkResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - REJECTED
+      required:
+        - id
+        - status
+    GameweekResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: number
+          description: Sequential gameweek number within the league (1-based)
+        status:
+          enum:
+            - UPCOMING
+            - OPEN
+            - LOCKED
+            - SCORING
+            - FINALIZED
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        transferDeadline:
+          type: string
+          format: date-time
+          description: >-
+            After this moment transfers, captain changes and card activations
+            are rejected
+        marketLocked:
+          type: boolean
+          description: True once the gameweek has been locked (market closed for scoring)
+        lockedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: When the gameweek was locked; null before locking
+        ruleVersionId:
+          type: string
+          format: uuid
+          description: Frozen rule version this gameweek scores with
+      required:
+        - id
+        - number
+        - status
+        - startsAt
+        - endsAt
+        - transferDeadline
+        - marketLocked
+        - ruleVersionId
+    CreateGameweekDto:
+      type: object
+      properties:
+        startsAt:
+          format: date-time
+          type: string
+        endsAt:
+          format: date-time
+          type: string
+        transferDeadline:
+          format: date-time
+          type: string
+      required:
+        - startsAt
+        - endsAt
+        - transferDeadline
+    MyCardResponseDto:
+      type: object
+      properties:
+        inventoryId:
+          type: string
+          format: uuid
+        type:
+          enum:
+            - TRIPLE_CAPTAIN
+            - WILDCARD
+            - FREE_HIT
+            - BENCH_BOOST
+          type: string
+        source:
+          enum:
+            - SEASON_GRANT
+            - ADMIN_GRANT
+            - ACHIEVEMENT
+          type: string
+        available:
+          type: boolean
+          description: True while the card has not been consumed
+        usedInGameweekId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Gameweek the card was activated in; null if unused
+        activeNow:
+          type: boolean
+          description: True when the card is active in the league’s currently open gameweek
+        usageId:
+          type: string
+          nullable: true
+          format: uuid
+          description: FantasyCardUsage row id when activated; null if unused
+      required:
+        - inventoryId
+        - type
+        - source
+        - available
+        - activeNow
+    ActivateCardDto:
+      type: object
+      properties:
+        type:
+          type: object
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 100
+      required:
+        - type
+        - idempotencyKey
+    ActivateCardResponseDto:
+      type: object
+      properties:
+        usageId:
+          type: string
+          format: uuid
+        type:
+          enum:
+            - TRIPLE_CAPTAIN
+            - WILDCARD
+            - FREE_HIT
+            - BENCH_BOOST
+          type: string
+        gameweekId:
+          type: string
+          format: uuid
+          description: The open gameweek the card applies to
+        replayed:
+          type: boolean
+          description: >-
+            True when this idempotencyKey had already been used for the same
+            card
+      required:
+        - usageId
+        - type
+        - gameweekId
+        - replayed
+    CancelCardResponseDto:
+      type: object
+      properties:
+        usageId:
+          type: string
+          format: uuid
+        type:
+          enum:
+            - TRIPLE_CAPTAIN
+            - WILDCARD
+            - FREE_HIT
+            - BENCH_BOOST
+          type: string
+        cancelled:
+          type: boolean
+          example: true
+          description: >-
+            Always true; the activation was deleted and the card returned to the
+            inventory
+      required:
+        - usageId
+        - type
+        - cancelled
+    GrantCardDto:
+      type: object
+      properties:
+        type:
+          type: object
+      required:
+        - type
+    GrantCardResponseDto:
+      type: object
+      properties:
+        inventoryId:
+          type: string
+          format: uuid
+          description: Inventory row created by the grant
+        type:
+          enum:
+            - TRIPLE_CAPTAIN
+            - WILDCARD
+            - FREE_HIT
+            - BENCH_BOOST
+          type: string
+      required:
+        - inventoryId
+        - type
+    TeamSummaryResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        ownerDisplayName:
+          type: string
+          nullable: true
+          description: Owner's display name; null if the owner has no profile
+      required:
+        - id
+        - name
+    CreateTeamDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 40
+      required:
+        - name
+    TeamCreatedResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        budgetUnits:
+          type: number
+          description: Remaining budget in budget units, seeded from the league rule config
+      required:
+        - id
+        - name
+        - budgetUnits
+    SquadSlotResponseDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slot:
+          enum:
+            - STARTER
+            - SUBSTITUTE
+          type: string
+          description: STARTER or SUBSTITUTE
+        assignedPosition:
+          enum:
+            - GK
+            - DEF
+            - MID
+            - ST
+          type: string
+          description: Position the player occupies in this squad slot
+        priceUnits:
+          type: number
+          description: Player's current market price in budget units
+      required:
+        - playerId
+        - name
+        - slot
+        - assignedPosition
+        - priceUnits
+    OpenGameweekSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: number
+        transferDeadline:
+          type: string
+          format: date-time
+          description: After this moment transfers and captain changes are rejected
+        transfersUsed:
+          type: number
+          description: Transfers already consumed by the caller in this gameweek
+      required:
+        - id
+        - number
+        - transferDeadline
+        - transfersUsed
+    MyTeamResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        budgetUnits:
+          type: number
+          description: Remaining budget in budget units
+        squad:
+          description: Current squad
+          type: array
+          items:
+            $ref: '#/components/schemas/SquadSlotResponseDto'
+        openGameweek:
+          nullable: true
+          description: >-
+            The gameweek currently open for transfers; null outside an open
+            gameweek
+          allOf:
+            - $ref: '#/components/schemas/OpenGameweekSummaryDto'
+      required:
+        - id
+        - name
+        - budgetUnits
+        - squad
+    TransferDto:
+      type: object
+      properties:
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 100
+        playerOutId:
+          type: string
+        playerInId:
+          type: string
+        slot:
+          type: object
+        assignedPosition:
+          type: object
+      required:
+        - idempotencyKey
+    TransferResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        gameweekId:
+          type: string
+          format: uuid
+        playerInId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Player bought; null for a pure sale
+        playerOutId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Player sold; null for a pure purchase
+        priceInUnits:
+          type: number
+          nullable: true
+          description: Buy price in budget units; null when only selling
+        priceOutUnits:
+          type: number
+          nullable: true
+          description: Sell price at current market value; null when only buying
+        budgetBeforeUnits:
+          type: number
+          description: Budget before the transfer
+        budgetAfterUnits:
+          type: number
+          description: Budget after the transfer
+        budgetDeltaUnits:
+          type: number
+          description: budgetAfterUnits - budgetBeforeUnits (negative when buying)
+        consumesTransfer:
+          type: boolean
+          description: False for free/window transfers (initial build, Wildcard, Free Hit)
+        isFree:
+          type: boolean
+          description: True when no free-transfer slot was consumed
+        penaltyPoints:
+          type: number
+          description: Transfer-point penalty charged for this transfer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - gameweekId
+        - budgetBeforeUnits
+        - budgetAfterUnits
+        - budgetDeltaUnits
+        - consumesTransfer
+        - isFree
+        - penaltyPoints
+        - createdAt
+    SetCaptainDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+      required:
+        - playerId
+    SetCaptainResponseDto:
+      type: object
+      properties:
+        gameweekId:
+          type: string
+          format: uuid
+          description: The open gameweek the captain applies to
+        captainPlayerId:
+          type: string
+          format: uuid
+          description: Selected captain (must be in the squad)
+      required:
+        - gameweekId
+        - captainPlayerId
+    ReservationResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        location:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          description: IANA time zone for display; instants are stored in UTC
+        rsvpDeadline:
+          type: string
+          format: date-time
+          description: After this moment RSVPs are rejected
+        instructions:
+          type: string
+          nullable: true
+        status:
+          enum:
+            - DRAFT
+            - PUBLISHED
+            - CANCELLED
+            - CLOSED
+          type: string
+          description: Members never see DRAFT rows (404 for them)
+      required:
+        - id
+        - title
+        - location
+        - startsAt
+        - timezone
+        - rsvpDeadline
+        - status
+    CreateReservationDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 80
+        location:
+          type: string
+          minLength: 2
+          maxLength: 120
+        startsAt:
+          format: date-time
+          type: string
+        timezone:
+          type: string
+          maxLength: 64
+        rsvpDeadline:
+          format: date-time
+          type: string
+        instructions:
+          type: string
+          maxLength: 500
+      required:
+        - title
+        - location
+        - startsAt
+        - timezone
+        - rsvpDeadline
+    UpdateReservationDto:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 80
+        location:
+          type: string
+          minLength: 2
+          maxLength: 120
+        startsAt:
+          format: date-time
+          type: string
+        timezone:
+          type: string
+          maxLength: 64
+        rsvpDeadline:
+          format: date-time
+          type: string
+        instructions:
+          type: string
+          maxLength: 500
+    ReservationTransitionResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - PUBLISHED
+            - CANCELLED
+            - CLOSED
+          type: string
+      required:
+        - id
+        - status
+    RsvpDto:
+      type: object
+      properties:
+        status:
+          type: object
+      required:
+        - status
+    RsvpResponseDto:
+      type: object
+      properties:
+        reservationId:
+          type: string
+          format: uuid
+        playerId:
+          type: string
+          format: uuid
+          description: The player identity the caller RSVPs as (must be linked)
+        status:
+          enum:
+            - IN
+            - NOT_SURE
+            - OUT
+          type: string
+      required:
+        - reservationId
+        - playerId
+        - status
+    RsvpCountsDto:
+      type: object
+      properties:
+        IN:
+          type: number
+          description: Players answering IN
+        NOT_SURE:
+          type: number
+          description: Players answering NOT_SURE
+        OUT:
+          type: number
+          description: Players answering OUT
+      required:
+        - IN
+        - NOT_SURE
+        - OUT
+    RsvpResponseItemDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+          description: Player name; null if the player row no longer resolves
+        status:
+          enum:
+            - IN
+            - NOT_SURE
+            - OUT
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last time this response was changed
+      required:
+        - playerId
+        - status
+        - updatedAt
+    ReservationResponsesResponseDto:
+      type: object
+      properties:
+        counts:
+          $ref: '#/components/schemas/RsvpCountsDto'
+        mine:
+          nullable: true
+          enum:
+            - IN
+            - NOT_SURE
+            - OUT
+          type: string
+          description: >-
+            The caller's own answer via their linked player; null if they have
+            none
+        responses:
+          description: >-
+            Per-player responses. Present for ADMIN/OWNER callers only; members
+            receive only counts and mine.
+          type: array
+          items:
+            $ref: '#/components/schemas/RsvpResponseItemDto'
+      required:
+        - counts
+    MatchResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        gameweekId:
+          type: string
+          format: uuid
+        reservationId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Reservation this match was scheduled from, if any
+        status:
+          enum:
+            - SCHEDULED
+            - LINEUP_FINALIZED
+            - IN_PROGRESS
+            - COMPLETED
+            - SCORED
+            - CANCELLED
+          type: string
+        scheduledAt:
+          type: string
+          format: date-time
+        scoreA:
+          type: number
+          nullable: true
+          description: Home score; null until the match is completed
+        scoreB:
+          type: number
+          nullable: true
+          description: Away score; null until the match is completed
+      required:
+        - id
+        - gameweekId
+        - status
+        - scheduledAt
+    LineupPlayerDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Player name at the time the lineup was written
+        role:
+          enum:
+            - STARTER
+            - SUBSTITUTE
+          type: string
+      required:
+        - playerId
+        - name
+        - role
+    LineupsBySideDto:
+      type: object
+      properties:
+        A:
+          description: Side A lineup
+          type: array
+          items:
+            $ref: '#/components/schemas/LineupPlayerDto'
+        B:
+          description: Side B lineup
+          type: array
+          items:
+            $ref: '#/components/schemas/LineupPlayerDto'
+      required:
+        - A
+        - B
+    MatchDetailResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        gameweekId:
+          type: string
+          format: uuid
+        reservationId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Reservation this match was scheduled from, if any
+        status:
+          enum:
+            - SCHEDULED
+            - LINEUP_FINALIZED
+            - IN_PROGRESS
+            - COMPLETED
+            - SCORED
+            - CANCELLED
+          type: string
+        scheduledAt:
+          type: string
+          format: date-time
+        scoreA:
+          type: number
+          nullable: true
+          description: Home score; null until the match is completed
+        scoreB:
+          type: number
+          nullable: true
+          description: Away score; null until the match is completed
+        lineups:
+          nullable: true
+          description: >-
+            Lineups keyed by side (A/B). Null while the match is SCHEDULED for
+            non-admin callers (draft lineups are secret until finalized)
+          allOf:
+            - $ref: '#/components/schemas/LineupsBySideDto'
+      required:
+        - id
+        - gameweekId
+        - status
+        - scheduledAt
+    CreateMatchDto:
+      type: object
+      properties:
+        gameweekId:
+          type: string
+        scheduledAt:
+          format: date-time
+          type: string
+        reservationId:
+          type: string
+      required:
+        - gameweekId
+        - scheduledAt
+    SideDto:
+      type: object
+      properties:
+        starters:
+          type: array
+          items:
+            type: string
+        substitute:
+          type: string
+      required:
+        - starters
+    SetLineupDto:
+      type: object
+      properties:
+        sideA:
+          $ref: '#/components/schemas/SideDto'
+        sideB:
+          $ref: '#/components/schemas/SideDto'
+      required:
+        - sideA
+        - sideB
+    SetLineupResponseDto:
+      type: object
+      properties:
+        matchId:
+          type: string
+          format: uuid
+        players:
+          type: number
+          description: >-
+            Total number of players placed across both sides (starters +
+            substitutes)
+      required:
+        - matchId
+        - players
+    CompleteMatchDto:
+      type: object
+      properties:
+        scoreA:
+          type: number
+          minimum: 0
+          maximum: 99
+        scoreB:
+          type: number
+          minimum: 0
+          maximum: 99
+      required:
+        - scoreA
+        - scoreB
+    StatLineDto:
+      type: object
+      properties:
+        minutesPlayed:
+          type: number
+          minimum: 0
+          maximum: 600
+        started:
+          type: boolean
+        goals:
+          type: number
+          minimum: 0
+          maximum: 50
+        assists:
+          type: number
+          minimum: 0
+          maximum: 50
+        cleanSheet:
+          type: boolean
+        saves:
+          type: number
+          minimum: 0
+          maximum: 100
+        penaltiesSaved:
+          type: number
+          minimum: 0
+          maximum: 50
+        goalsConceded:
+          type: number
+          minimum: 0
+          maximum: 99
+        defensiveContributions:
+          type: number
+          minimum: 0
+          maximum: 100
+        yellowCards:
+          type: number
+          minimum: 0
+          maximum: 2
+        redCards:
+          type: number
+          minimum: 0
+          maximum: 1
+        ownGoals:
+          type: number
+          minimum: 0
+          maximum: 10
+      required:
+        - minutesPlayed
+        - started
+        - goals
+        - assists
+        - cleanSheet
+        - saves
+        - penaltiesSaved
+        - goalsConceded
+        - defensiveContributions
+        - yellowCards
+        - redCards
+        - ownGoals
+    SubmitStatsDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+        stats:
+          $ref: '#/components/schemas/StatLineDto'
+      required:
+        - playerId
+        - stats
+    StatsSubmissionResponseDto:
+      type: object
+      properties:
+        submissionId:
+          type: string
+          format: uuid
+        playerId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - submissionId
+        - playerId
+        - createdAt
+    SubmissionItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        submittedById:
+          type: string
+          format: uuid
+          description: Admin who submitted this stat line
+        createdAt:
+          type: string
+          format: date-time
+        payload:
+          description: The submitted raw stat line
+          allOf:
+            - $ref: '#/components/schemas/StatLineDto'
+      required:
+        - id
+        - submittedById
+        - createdAt
+        - payload
+    ConfirmedStatSummaryDto:
+      type: object
+      properties:
+        revision:
+          type: number
+          description: Revision number; incremented on each correction
+        status:
+          enum:
+            - SUBMITTED
+            - CONFIRMED
+            - DISPUTED
+          type: string
+      required:
+        - revision
+        - status
+    StatsOverviewPlayerDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+        submissions:
+          description: Every submission for this player, oldest first (append-only)
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionItemDto'
+        conflicting:
+          type: boolean
+          description: True when admins submitted disagreeing stat lines
+        confirmed:
+          nullable: true
+          description: The confirmed stat line, if any
+          allOf:
+            - $ref: '#/components/schemas/ConfirmedStatSummaryDto'
+      required:
+        - playerId
+        - submissions
+        - conflicting
+    StatsOverviewResponseDto:
+      type: object
+      properties:
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatsOverviewPlayerDto'
+      required:
+        - players
+    ConfirmStatsDto:
+      type: object
+      properties:
+        submissionId:
+          type: string
+      required:
+        - submissionId
+    ConfirmStatsResponseDto:
+      type: object
+      properties:
+        statisticId:
+          type: string
+          format: uuid
+          description: MatchStatistic row id (created or updated)
+        playerId:
+          type: string
+          format: uuid
+        revision:
+          type: number
+          description: New revision; incremented when correcting an earlier confirmation
+        needsRescore:
+          type: boolean
+          description: >-
+            True when confirming moved a SCORED match back to COMPLETED (needs
+            rescoring)
+      required:
+        - statisticId
+        - playerId
+        - revision
+        - needsRescore
+    ConfirmedStatLineResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        matchId:
+          type: string
+          format: uuid
+        playerId:
+          type: string
+          format: uuid
+        minutesPlayed:
+          type: number
+        started:
+          type: boolean
+        goals:
+          type: number
+        assists:
+          type: number
+        cleanSheet:
+          type: boolean
+        saves:
+          type: number
+        penaltiesSaved:
+          type: number
+        goalsConceded:
+          type: number
+        defensiveContributions:
+          type: number
+        yellowCards:
+          type: number
+        redCards:
+          type: number
+        ownGoals:
+          type: number
+        extra:
+          type: object
+          nullable: true
+          description: Additional configurable events
+        status:
+          enum:
+            - SUBMITTED
+            - CONFIRMED
+            - DISPUTED
+          type: string
+        revision:
+          type: number
+          description: Confirmation revision (1 on first confirmation, +1 per correction)
+        confirmedById:
+          type: string
+          format: uuid
+          description: User who confirmed this stat line
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - matchId
+        - playerId
+        - minutesPlayed
+        - started
+        - goals
+        - assists
+        - cleanSheet
+        - saves
+        - penaltiesSaved
+        - goalsConceded
+        - defensiveContributions
+        - yellowCards
+        - redCards
+        - ownGoals
+        - status
+        - revision
+        - confirmedById
+        - updatedAt
+    ScoreMatchResponseDto:
+      type: object
+      properties:
+        matchId:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+          description: >-
+            True when the match was already SCORED and the call was an
+            idempotent replay
+        calculationVersion:
+          type: number
+          description: New calculation version; absent when replayed = true
+        players:
+          type: number
+          description: Number of players scored; absent when replayed = true
+      required:
+        - matchId
+        - replayed
+    ScoreComponentDto:
+      type: object
+      properties:
+        key:
+          type: string
+          example: goals
+          description: >-
+            Event key, e.g. appearance, goals, assists, cleanSheet, saves,
+            yellowCards…
+        quantity:
+          type: number
+          description: How many times the event occurred
+        unitCentipoints:
+          type: number
+          description: >-
+            Points per occurrence in centipoints (from the resolved rule
+            version)
+        totalCentipoints:
+          type: number
+          description: quantity x unitCentipoints
+      required:
+        - key
+        - quantity
+        - unitCentipoints
+        - totalCentipoints
+    MatchPointsResponseDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Player name
+        baseCentipoints:
+          type: number
+          description: >-
+            Position-aware base points in centipoints (before captain/cards),
+            highest first
+        components:
+          description: Per-event breakdown that produced the base score
+          type: array
+          items:
+            $ref: '#/components/schemas/ScoreComponentDto'
+        calculationVersion:
+          type: number
+          description: Scoring run that produced these numbers; higher = newer
+      required:
+        - playerId
+        - name
+        - baseCentipoints
+        - components
+        - calculationVersion
+    ScoreGameweekResponseDto:
+      type: object
+      properties:
+        gameweekId:
+          type: string
+          format: uuid
+        calculationVersion:
+          type: number
+          description: New calculation version for team totals
+        teams:
+          type: number
+          description: Number of teams whose totals were computed
+      required:
+        - gameweekId
+        - calculationVersion
+        - teams
+    FinalizeGameweekResponseDto:
+      type: object
+      properties:
+        gameweekId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - FINALIZED
+        resultsPublishedAt:
+          type: string
+          format: date-time
+          description: When results were published to league members
+      required:
+        - gameweekId
+        - status
+        - resultsPublishedAt
+    GameweekTeamPointsResponseDto:
+      type: object
+      properties:
+        rank:
+          type: number
+          description: 1-based rank ordered by totalCentipoints desc
+        teamId:
+          type: string
+          format: uuid
+        teamName:
+          type: string
+        totalCentipoints:
+          type: number
+          description: Final team score in centipoints
+        playersCentipoints:
+          type: number
+          description: >-
+            Sum of counted player points in centipoints (after captain/card
+            multipliers)
+        transferPenaltyCentipoints:
+          type: number
+          description: Transfer overspend penalty deducted, in centipoints
+      required:
+        - rank
+        - teamId
+        - teamName
+        - totalCentipoints
+        - playersCentipoints
+        - transferPenaltyCentipoints
+    TeamPlayerBreakdownDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+        slot:
+          enum:
+            - STARTER
+            - SUBSTITUTE
+          type: string
+        baseCentipoints:
+          type: number
+          description: Player base points in centipoints (before multipliers)
+        captainRule:
+          enum:
+            - NONE
+            - CAPTAIN
+            - TRIPLE_CAPTAIN
+            - SELF_CAPTAIN
+            - SELF_CAPTAIN_TRIPLE
+          type: string
+          description: Multiplier rule that was applied to this player
+        multiplierBp:
+          type: number
+          description: Applied multiplier in basis points; 100 = x1
+        countedCentipoints:
+          type: number
+          description: Points counted for the team after the multiplier
+        counted:
+          type: boolean
+          description: False when the player was excluded (e.g. uncounted substitute)
+      required:
+        - playerId
+        - slot
+        - baseCentipoints
+        - captainRule
+        - multiplierBp
+        - countedCentipoints
+        - counted
+    GameweekBreakdownDto:
+      type: object
+      properties:
+        captainPlayerId:
+          type: string
+          nullable: true
+          format: uuid
+          description: >-
+            Captain for this gameweek; null when no usable captain was in the
+            squad
+        activeCards:
+          type: array
+          items:
+            type: string
+            enum:
+              - TRIPLE_CAPTAIN
+              - WILDCARD
+              - FREE_HIT
+              - BENCH_BOOST
+          description: Card types that were active for the team
+        droppedCards:
+          type: array
+          items:
+            type: string
+            enum:
+              - TRIPLE_CAPTAIN
+              - WILDCARD
+              - FREE_HIT
+              - BENCH_BOOST
+          description: Cards dropped as meaningless (e.g. Triple Captain with no captain)
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamPlayerBreakdownDto'
+      required:
+        - activeCards
+        - droppedCards
+        - players
+    MyGameweekPointsResponseDto:
+      type: object
+      properties:
+        gameweekId:
+          type: string
+          format: uuid
+        finalized:
+          type: boolean
+          description: >-
+            True once the gameweek is finalized; totals may still change before
+            that
+        totalCentipoints:
+          type: number
+        playersCentipoints:
+          type: number
+        transferPenaltyCentipoints:
+          type: number
+        breakdown:
+          description: 'Full breakdown: captain, cards and per-player multipliers'
+          allOf:
+            - $ref: '#/components/schemas/GameweekBreakdownDto'
+      required:
+        - gameweekId
+        - finalized
+        - totalCentipoints
+        - playersCentipoints
+        - transferPenaltyCentipoints
+        - breakdown
+    NotificationItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          enum:
+            - GAMEWEEK_RESULTS_PUBLISHED
+            - WEEKLY_AWARD
+          type: string
+        payload:
+          type: object
+          description: >-
+            Event-specific data (leagueId/gameweekId/gameweekNumber, plus
+            playerId/playerName for awards)
+        readAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: When the caller read it; null while unread
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - type
+        - payload
+        - createdAt
+    NotificationListResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationItemDto'
+        nextCursor:
+          type: string
+          nullable: true
+          format: uuid
+          description: Pass as ?cursor= for the next page; null when there are no more
+      required:
+        - items
+    UnreadCountResponseDto:
+      type: object
+      properties:
+        unread:
+          type: number
+          description: Number of unread notifications
+      required:
+        - unread
+    MarkAllReadResponseDto:
+      type: object
+      properties:
+        marked:
+          type: number
+          description: How many notifications were newly marked as read
+      required:
+        - marked
+    MarkReadResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        read:
+          type: boolean
+          example: true
+          description: Always true; marking an already-read notification is a no-op
+      required:
+        - id
+        - read
+    MarketUpdateSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - PREVIEW
+            - PUBLISHED
+            - SUPERSEDED
+          type: string
+          description: Members only ever see PUBLISHED rows; admins see previews too
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          nullable: true
+          format: date-time
+        changes:
+          type: number
+          description: Number of price changes in this update
+      required:
+        - id
+        - status
+        - periodStart
+        - periodEnd
+        - changes
+    MarketProposalDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Player name at preview time
+        oldPriceUnits:
+          type: number
+          description: Price before the change
+        newPriceUnits:
+          type: number
+          description: Price after the change
+        direction:
+          enum:
+            - RISE
+            - FALL
+          type: string
+        avgBaseCentipoints:
+          type: number
+          description: Average base points per match over the period, in centipoints
+        matchesPlayed:
+          type: number
+          description: Scored matches counted in the period
+      required:
+        - playerId
+        - name
+        - oldPriceUnits
+        - newPriceUnits
+        - direction
+        - avgBaseCentipoints
+        - matchesPlayed
+    MarketUpdateDetailDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          enum:
+            - PREVIEW
+            - PUBLISHED
+            - SUPERSEDED
+          type: string
+        periodStart:
+          type: string
+          format: date-time
+          description: Start of the covered period (inclusive)
+        periodEnd:
+          type: string
+          format: date-time
+          description: End of the covered period (exclusive)
+        publishedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: When prices were applied; null until published
+        changes:
+          type: number
+          description: Number of price changes in this update
+        proposals:
+          description: Every proposed change, sorted by player name
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketProposalDto'
+      required:
+        - id
+        - status
+        - periodStart
+        - periodEnd
+        - changes
+        - proposals
+    PreviewMarketDto:
+      type: object
+      properties:
+        periodStart:
+          format: date-time
+          type: string
+        periodEnd:
+          format: date-time
+          type: string
+    PublishMarketResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PUBLISHED
+        publishedAt:
+          type: string
+          format: date-time
+        changes:
+          type: number
+          description: Number of player prices that were changed
+      required:
+        - id
+        - status
+        - publishedAt
+        - changes
+    PriceHistoryEntryDto:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        oldPriceUnits:
+          type: number
+        newPriceUnits:
+          type: number
+        reason:
+          type: string
+          description: Why the price moved, e.g. MARKET_RISE / MARKET_FALL / ADMIN_EDIT
+        marketUpdateId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Market update that caused the change; null for manual admin edits
+      required:
+        - at
+        - oldPriceUnits
+        - newPriceUnits
+        - reason
+    StandingResponseDto:
+      type: object
+      properties:
+        rank:
+          type: number
+          description: Rank by total centipoints desc; tied teams share a rank (1, 2, 2, 4)
+        teamId:
+          type: string
+          format: uuid
+        teamName:
+          type: string
+        totalCentipoints:
+          type: number
+          description: >-
+            Sum of current team totals across finalized gameweeks, in
+            centipoints
+        gameweeksPlayed:
+          type: number
+          description: Number of finalized gameweeks counted
+        bestGameweekCentipoints:
+          type: number
+          nullable: true
+          description: Best single gameweek total; null when none is played
+        movement:
+          type: number
+          nullable: true
+          description: >-
+            Rank change vs the previous finalized gameweek: positive = climbed.
+            Null when there is nothing to compare.
+      required:
+        - rank
+        - teamId
+        - teamName
+        - totalCentipoints
+        - gameweeksPlayed
+    StandingsResponseDto:
+      type: object
+      properties:
+        afterGameweek:
+          type: number
+          nullable: true
+          description: >-
+            Highest finalized gameweek included; null when no gameweek is
+            finalized yet
+        standings:
+          description: Every team in the league, ranked (zero points if unplayed)
+          type: array
+          items:
+            $ref: '#/components/schemas/StandingResponseDto'
+      required:
+        - standings
+    AwardResponseDto:
+      type: object
+      properties:
+        gameweekId:
+          type: string
+          format: uuid
+        gameweekNumber:
+          type: number
+        playerId:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        reason:
+          type: string
+          description: Admin-written justification for the award
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - gameweekId
+        - gameweekNumber
+        - playerId
+        - playerName
+        - reason
+        - createdAt
+    SetAwardDto:
+      type: object
+      properties:
+        playerId:
+          type: string
+        reason:
+          type: string
+          minLength: 2
+          maxLength: 300
+      required:
+        - playerId
+        - reason
+    SetAwardResponseDto:
+      type: object
+      properties:
+        gameweekId:
+          type: string
+          format: uuid
+        gameweekNumber:
+          type: number
+        playerId:
+          type: string
+          format: uuid
+        playerName:
+          type: string
+        reason:
+          type: string
+        replaced:
+          type: boolean
+          description: True when this replaced an existing award for the gameweek
+      required:
+        - gameweekId
+        - gameweekNumber
+        - playerId
+        - playerName
+        - reason
+        - replaced
