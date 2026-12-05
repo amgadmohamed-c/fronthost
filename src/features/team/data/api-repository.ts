@@ -214,7 +214,23 @@ export const apiTeamRepository: TeamRepository = {
       assignedPosition: toApiPosition(input.player.position),
     } as unknown as Dto<"TransferDto">;
 
-    const transfer = await apiFetch<Dto<"TransferResponseDto">>(`${base}/teams/me/transfers`, { method: "POST", body });
+    // ONE atomic request carries both the sale (playerOutId) and the purchase (playerInId); the frontend never
+    // sends them separately, so who is credited first is decided by the server. If this fails with an
+    // insufficient-funds error while the screen says you can afford it, the numbers below show who is wrong.
+    let transfer: Dto<"TransferResponseDto">;
+    try {
+      transfer = await apiFetch<Dto<"TransferResponseDto">>(`${base}/teams/me/transfers`, { method: "POST", body });
+    } catch (err) {
+      console.error("[transfer] rejected", {
+        body,
+        screenRemaining: current.budget.remaining,
+        screenOutPrice: outgoing?.player?.price ?? 0,
+        screenInPrice: input.player.price,
+        screenAfter: roundMoney(current.budget.remaining + (outgoing?.player?.price ?? 0) - input.player.price),
+        error: err,
+      });
+      throw err;
+    }
     const refreshed = await loadMyTeam(leagueId);
     if (!refreshed) throw new ApiError("Your team disappeared. Refresh and try again.", 409);
 
