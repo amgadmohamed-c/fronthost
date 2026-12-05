@@ -16,6 +16,23 @@ export function PosterSkeletons() {
   );
 }
 
+/** Step 1 loading: the squad board's lines and the browse strip. */
+export function BoardSkeleton() {
+  return (
+    <LoadingRegion label="Loading your squad" className="space-y-5">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="grid gap-3 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
+          <Skeleton className="h-8 w-16" />
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2">
+            <Skeleton className="h-24 rounded-none" />
+            <Skeleton className="h-24 rounded-none" />
+          </div>
+        </div>
+      ))}
+    </LoadingRegion>
+  );
+}
+
 /** Step 2 loading: name, arena disc, dossier lines. Render inside `.night-stage`. */
 export function RosterSkeleton() {
   return (
@@ -45,8 +62,8 @@ export function MarketSkeleton() {
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-14 w-full lg:w-96" />
       </div>
-      <div className="mt-8 sm:mt-14 lg:mt-16">
-        <PosterSkeletons />
+      <div className="mt-8">
+        <BoardSkeleton />
       </div>
     </div>
   );

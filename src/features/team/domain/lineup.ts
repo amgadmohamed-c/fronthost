@@ -208,16 +208,8 @@ export function lineDeficit(players: readonly { position: Position }[], rules: P
 export function swapCandidates(team: Pick<MyTeam, "slots" | "rules">, incoming: Position): FilledSlot[] {
   const filled = team.slots.filter((slot): slot is FilledSlot => !!slot.player);
   const lineCounts = countByLine(filled.map((slot) => slot.player));
-  const squadBefore = filled.map((slot) => slot.player);
-  const deficitBefore = lineDeficit(squadBefore, team.rules);
-  const wasLegal = isLegalSquad(squadBefore, team.rules);
   return filled
-    .filter((slot) => {
-      const after = [...filled.filter((other) => other !== slot).map((other) => other.player), { position: incoming }];
-      // A legal squad must stay legal; an illegal one (say a keeper and four strikers) may move
-      // towards legal one signing at a time, and never gets worse.
-      return isLegalSquad(after, team.rules) || (!wasLegal && lineDeficit(after, team.rules) <= deficitBefore);
-    })
+    .filter((slot) => canSwap(team, slot, incoming))
     .sort(
       (a, b) =>
         Number(b.player.position === incoming) - Number(a.player.position === incoming) ||
@@ -225,6 +217,54 @@ export function swapCandidates(team: Pick<MyTeam, "slots" | "rules">, incoming: 
         Number(a.role === "SUB") - Number(b.role === "SUB") ||
         a.player.price - b.player.price,
     );
+}
+
+/**
+ * Would selling `slot` and signing a player of line `incoming` leave a legal squad (one keeper, at
+ * least one player in every outfield line)? An already-illegal squad may move towards legal one
+ * signing at a time, but never gets worse. This is the single rule behind every swap in the app.
+ */
+export function canSwap(team: Pick<MyTeam, "slots" | "rules">, slot: FilledSlot, incoming: Position): boolean {
+  const filled = team.slots.filter((s): s is FilledSlot => !!s.player);
+  const before = filled.map((s) => s.player);
+  const after = [...filled.filter((other) => other.player.id !== slot.player.id).map((other) => other.player), { position: incoming }];
+  return isLegalSquad(after, team.rules) || (!isLegalSquad(before, team.rules) && lineDeficit(after, team.rules) <= lineDeficit(before, team.rules));
+}
+
+const WITHOUT: Record<Position, string> = { GK: "a goalkeeper", DEF: "a defender", MID: "a midfielder", ATT: "an attacker" };
+
+/** Why a swap is not allowed, in words a manager understands ("you'd have no defender left"). */
+export function swapBlockReason(team: Pick<MyTeam, "slots" | "rules">, slot: FilledSlot, incoming: Position): string | null {
+  if (canSwap(team, slot, incoming)) return null;
+  const filled = team.slots.filter((s): s is FilledSlot => !!s.player);
+  const after = [...filled.filter((other) => other.player.id !== slot.player.id).map((other) => other.player), { position: incoming }];
+  const counts = countByLine(after);
+  if (counts.GK < team.rules.goalkeepers) return `You'd be left without ${WITHOUT.GK}`;
+  if (counts.GK > team.rules.goalkeepers) return "You can only start one goalkeeper";
+  const empty = OUTFIELD_LINES.find((line) => counts[line] === 0);
+  return empty ? `You'd be left without ${WITHOUT[empty]}` : "That would break your shape";
+}
+
+export interface SwapPreview {
+  /** the shape the squad resolves to once the swap is done */
+  formation: FormationCode;
+  /** the swap-out's seat: a starter on the pitch or the bench */
+  role: Slot["role"];
+}
+
+/**
+ * What the squad looks like after `incoming` joins and `outId` leaves (null = nobody leaves).
+ * Mirrors what the repositories do on signing, so the formation shown before you confirm is the
+ * formation you get: sell a defender, buy a midfielder -> 2-1-1 turns into 1-2-1 on its own.
+ */
+export function previewSwap(team: Pick<MyTeam, "slots" | "rules">, incoming: SquadPlayer, outId: string | null): SwapPreview {
+  const out = outId ? team.slots.find((s) => s.player?.id === outId) ?? null : null;
+  const kept = team.slots.filter((s): s is FilledSlot => !!s.player && s.player.id !== outId);
+  const role: Slot["role"] = out?.role ?? (planSeat(team, incoming.position).kind === "bench" ? "SUB" : "STARTER");
+  const starters = kept.filter((s) => s.role === "STARTER").map((s) => s.player);
+  const subs = kept.filter((s) => s.role === "SUB").map((s) => s.player);
+  (role === "STARTER" ? starters : subs).push(incoming);
+  return { formation: buildLineup(starters, subs, team.rules).formation, role };
 }
 
 /**

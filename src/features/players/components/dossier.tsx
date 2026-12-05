@@ -17,13 +17,36 @@ import { PlayerStatusBadge } from "./player-bits";
  * Right-hand "character sheet" of the market (render inside `.night-theme`): name bar, rating pips,
  * level box + position badge, dotted stat list, your squad slots and the sign / confirm flow.
  */
-export function Dossier({ leagueId, player: p, team, onDetails, onSigned }: { leagueId: string; player: Player; team: MyTeam | null | undefined; onDetails: () => void; onSigned: () => void }) {
+export function Dossier({
+  leagueId,
+  player: p,
+  team,
+  initialOutId,
+  onDetails,
+  onSigned,
+}: {
+  leagueId: string;
+  player: Player;
+  team: MyTeam | null | undefined;
+  /** replace mode (`?out=`): the squad member the manager is replacing starts selected */
+  initialOutId?: string;
+  onDetails: () => void;
+  onSigned: () => void;
+}) {
   const [confirming, setConfirming] = useState(false);
+  /** undefined = let the app suggest; a player id = the manager's own pick */
+  const [outId, setOutId] = useState<string | undefined>(initialOutId);
+  const [choosing, setChoosing] = useState(false);
   const sign = useSignPlayer(leagueId);
-  const check = signingCheck(p, team);
+  // a replace-mode target that can't be swapped for this player (wrong line, too pricey) falls back to the app's suggestion
+  const picked = signingCheck(p, team, outId);
+  const check = picked.kind === "blocked" && outId ? signingCheck(p, team) : picked;
+  const suggestedId = (() => {
+    const auto = signingCheck(p, team);
+    return auto.kind === "ok" ? auto.outgoing?.id : undefined;
+  })();
   const inSquad = !!team?.slots.some((s) => s.player?.id === p.id);
   const reasonId = `sign-reason-${p.id}`;
-  const outgoingId = check.kind === "ok" ? check.outgoing?.id : undefined;
 
   return (
     <div className="flex h-full flex-col">
@@ -75,40 +98,28 @@ export function Dossier({ leagueId, player: p, team, onDetails, onSigned }: { le
         </svg>
       </div>
 
-      {/* your squad slots: this line highlighted, the swap-out marked */}
-      {team && (
-        <div className="mt-4">
-          <p className="flex items-baseline justify-between gap-3 text-[0.6875rem] font-semibold tracking-[0.14em] text-muted uppercase">
-            <span>Your squad</span>
-            <span className="font-display text-[0.8125rem] tracking-normal normal-case tabular-nums">{formatPrice(team.budget.remaining)} left</span>
-          </p>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {team.slots.map((s) => {
-              const pos = s.player?.position ?? s.position;
-              const match = pos === p.position;
-              const out = !!s.player && s.player.id === outgoingId;
-              const label = `${s.role === "SUB" ? "Substitute" : lineLabel[s.position!]}: ${s.player ? s.player.name : "empty"}${out ? ", swaps out for this signing" : ""}`;
-              return (
-                <li
-                  key={s.id}
-                  aria-label={label}
-                  className={cn(
-                    "flex aspect-square w-11 flex-col items-center justify-center border text-center leading-none",
-                    out ? "border-night-accent bg-night-accent text-night" : match ? "border-night-accent text-chalk" : "border-night-line text-muted",
-                    !s.player && "border-dashed",
-                  )}
-                >
-                  <span aria-hidden className="font-display text-[0.8125rem] font-bold">{s.player ? s.player.name.slice(0, 2).toUpperCase() : "+"}</span>
-                  <span aria-hidden className="mt-1 text-[0.5625rem] font-semibold tracking-[0.06em]">{s.role === "SUB" ? "SUB" : s.position}</span>
-                </li>
-              );
-            })}
-          </ul>
-          {check.kind === "ok" && check.outgoing && (
-            <p className="mt-2 flex items-center gap-1.5 text-[0.8125rem] text-muted">
-              <ArrowLeftRight aria-hidden className="size-3.5 text-night-accent" /> Swaps out <strong className="font-semibold text-chalk">{check.outgoing.name}</strong>
-            </p>
-          )}
+      {/* who goes out + the formation that results */}
+      {team && check.kind === "ok" && (check.mustSwap || check.outgoing || choosing) && (
+        <SwapPicker
+          team={team}
+          check={check}
+          incoming={p}
+          selectedId={check.outgoing?.id}
+          suggestedId={suggestedId}
+          onPick={(id) => {
+            setConfirming(false);
+            setOutId(id);
+          }}
+        />
+      )}
+      {team && check.kind === "ok" && !check.mustSwap && !check.outgoing && !choosing && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border border-night-line p-3 text-[0.8125rem]">
+          <span className="text-muted">
+            Joins your squad · <strong className="font-semibold text-chalk tabular-nums">{formatPrice(team.budget.remaining)}</strong> left
+          </span>
+          <button type="button" onClick={() => setChoosing(true)} className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-night-accent hover:underline">
+            <ArrowLeftRight aria-hidden className="size-3.5" /> Replace someone instead
+          </button>
         </div>
       )}
 
@@ -126,7 +137,14 @@ export function Dossier({ leagueId, player: p, team, onDetails, onSigned }: { le
                 , with <strong>{check.outgoing.name}</strong> ({formatPrice(check.outgoing.price)}) going out
               </>
             ) : null}
-            ? You&apos;ll have <strong className="tabular-nums">{formatPrice(check.remainingAfter)}</strong> left.
+            ? You&apos;ll have <strong className="tabular-nums">{formatPrice(check.remainingAfter)}</strong> left
+            {check.formationAfter !== check.formationBefore ? (
+              <>
+                , and your formation becomes <strong className="tabular-nums">{check.formationAfter}</strong>.
+              </>
+            ) : (
+              "."
+            )}
           </div>
         ) : (
           check.warning && (
@@ -224,5 +242,90 @@ function Trend({ value, digits, label, unit = "" }: { value: number; digits: num
       </span>
       <span className="sr-only">{value === 0 ? `${label} unchanged` : `${label} ${value > 0 ? "up" : "down"} ${Math.abs(value).toFixed(digits)}${unit}`}</span>
     </span>
+  );
+}
+
+/**
+ * "Who goes out?": every player in the squad, in pitch order. Anyone can be replaced by anyone, as long as
+ * the squad keeps a keeper and a player in every line; rows that would break that are disabled and say why.
+ * The formation chip shows the shape you get, so swapping a defender for a midfielder reads 2-1-1 → 1-2-1.
+ */
+function SwapPicker({
+  team,
+  check,
+  incoming,
+  selectedId,
+  suggestedId,
+  onPick,
+}: {
+  team: MyTeam;
+  check: Extract<ReturnType<typeof signingCheck>, { kind: "ok" }>;
+  incoming: Player;
+  selectedId: string | undefined;
+  suggestedId: string | undefined;
+  onPick: (id: string) => void;
+}) {
+  const changed = check.formationAfter !== check.formationBefore;
+  return (
+    <div className="mt-4">
+      <p className="flex items-baseline justify-between gap-3 text-[0.6875rem] font-semibold tracking-[0.14em] text-muted uppercase">
+        <span id="swap-label">Who goes out?</span>
+        <span className="font-display text-[0.8125rem] tracking-normal normal-case tabular-nums">{formatPrice(check.remainingAfter)} left after</span>
+      </p>
+      <ul role="radiogroup" aria-labelledby="swap-label" className="mt-2 grid gap-1.5">
+        {check.options.map((o) => {
+          const on = o.id === selectedId;
+          const sameLine = o.position === incoming.position;
+          return (
+            <li key={o.id}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={!o.allowed}
+                onClick={() => onPick(o.id)}
+                className={cn(
+                  "flex min-h-11 w-full items-center gap-3 border px-3 py-1.5 text-left transition-colors duration-(--dur-instant)",
+                  on ? "border-night-accent bg-night-accent text-night" : o.allowed ? "border-night-line text-chalk hover:border-chalk-muted" : "border-dashed border-night-line text-muted opacity-70",
+                )}
+              >
+                <span aria-hidden className={cn("flex h-6 w-9 shrink-0 items-center justify-center border font-display text-[0.6875rem] font-bold", on ? "border-night/40" : "border-night-line")}>
+                  {o.position}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">
+                    {o.name}
+                    {o.role === "SUB" && <span className="ml-1.5 text-[0.6875rem] font-medium opacity-80">sub</span>}
+                  </span>
+                  {(o.reason || (!on && o.id === suggestedId) || (!on && sameLine && o.allowed)) && (
+                    <span className="block text-[0.75rem] leading-tight opacity-80">{o.reason ?? (o.id === suggestedId ? "Best fit" : "Like for like")}</span>
+                  )}
+                </span>
+                <span className="font-display text-sm font-semibold tabular-nums">{formatPrice(o.price)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p aria-live="polite" className="mt-2.5 flex items-center gap-2 text-[0.8125rem] text-muted">
+        <ArrowLeftRight aria-hidden className="size-3.5 text-night-accent" />
+        {check.outgoing ? (
+          <span>
+            <strong className="font-semibold text-chalk">{check.outgoing.name}</strong> out, <strong className="font-semibold text-chalk">{incoming.name}</strong> in.{" "}
+            {changed ? (
+              <>
+                Formation <span className="tabular-nums">{check.formationBefore}</span> → <strong className="font-semibold text-night-accent tabular-nums">{check.formationAfter}</strong>, set for you.
+              </>
+            ) : (
+              <>
+                Formation stays <span className="tabular-nums">{check.formationAfter}</span>.
+              </>
+            )}
+          </span>
+        ) : (
+          <span>Pick who goes out.</span>
+        )}
+      </p>
+    </div>
   );
 }

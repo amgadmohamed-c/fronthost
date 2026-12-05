@@ -1,5 +1,5 @@
 import { mockCall, MockError } from "@/shared/lib/mock";
-import { buildLineup, planSeat, roundMoney } from "../domain/lineup";
+import { buildLineup, canSwap, planSeat, roundMoney, swapBlockReason } from "../domain/lineup";
 import type { MyTeam, Slot, SquadPlayer } from "../domain/types";
 import type { CreateTeamInput, TeamRepository } from "./repository";
 import { myTeamFixture } from "./fixtures";
@@ -72,6 +72,11 @@ export const mockTeamRepository: TeamRepository = {
         const plan = planSeat(team, player.position);
         if (plan.kind === "blocked") throw new MockError(plan.reason);
         const requestedOut = playerOutId ? team.slots.find((s) => s.player?.id === playerOutId) : null;
+        if (playerOutId && !requestedOut) throw new MockError("That player isn't in your squad.");
+        // any squad member can go out, as long as the shape stays legal (the formation then follows on its own)
+        if (requestedOut?.player && !canSwap(team, { ...requestedOut, player: requestedOut.player }, player.position)) {
+          throw new MockError(`${swapBlockReason(team, { ...requestedOut, player: requestedOut.player }, player.position) ?? "That would break your shape"}.`);
+        }
         const plannedOut = plan.kind === "swap" ? plan.candidates[0] : null;
         const outgoing = requestedOut ?? plannedOut;
         const role = outgoing?.role ?? (plan.kind === "bench" ? "SUB" : "STARTER");

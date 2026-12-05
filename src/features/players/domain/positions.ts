@@ -16,6 +16,16 @@ export const POSITION_META: Record<Position, { plural: string; tagline: string; 
   ATT: { plural: "Attackers", tagline: "Find the net", art: "strike" },
 };
 
+/** A market view of one line, or of every line at once (`?position=ALL`). */
+export type Lens = Position | "ALL";
+export const LENS_ORDER: readonly Lens[] = ["ALL", ...POSITION_ORDER];
+export const lensPlural = (lens: Lens) => (lens === "ALL" ? "Players" : POSITION_META[lens].plural);
+
+/** `?position=` value -> Lens (a line or ALL), or null for the squad board. */
+export function parseLens(value: string | null | undefined): Lens | null {
+  return value?.toUpperCase() === "ALL" ? "ALL" : parsePosition(value);
+}
+
 /** `?position=` value -> Position, or null for the picker. */
 export function parsePosition(value: string | null | undefined): Position | null {
   const v = value?.toUpperCase();

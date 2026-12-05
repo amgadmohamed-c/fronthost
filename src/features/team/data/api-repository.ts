@@ -1,6 +1,6 @@
 import { ApiError, apiFetch, fromApiPosition, toApiPosition, type Dto } from "@/shared/api";
 import { deriveBudget } from "../domain/budget";
-import { buildLineup, planSeat, roundMoney } from "../domain/lineup";
+import { buildLineup, canSwap, planSeat, roundMoney, swapBlockReason } from "../domain/lineup";
 import type { FormationCode, MyTeam, Slot, SquadPlayer, TeamRules } from "../domain/types";
 import type { CreateTeamInput, SignPlayerInput, TeamRepository } from "./repository";
 import { rememberCaptain, readCaptain } from "./captain-cache";
@@ -195,6 +195,11 @@ export const apiTeamRepository: TeamRepository = {
     const plan = planSeat(current, input.player.position);
     if (plan.kind === "blocked") throw new ApiError(plan.reason, 409);
     const requestedOut = input.playerOutId ? current.slots.find((s) => s.player?.id === input.playerOutId) : null;
+    if (input.playerOutId && !requestedOut) throw new ApiError("That player isn't in your squad.", 409);
+    // any squad member can go out, as long as the shape stays legal (the formation then follows on its own)
+    if (requestedOut?.player && !canSwap(current, { ...requestedOut, player: requestedOut.player }, input.player.position)) {
+      throw new ApiError(`${swapBlockReason(current, { ...requestedOut, player: requestedOut.player }, input.player.position) ?? "That would break your shape"}.`, 409);
+    }
     const plannedOut = plan.kind === "swap" ? plan.candidates[0] : null;
     const outgoing = requestedOut ?? plannedOut;
     const role = outgoing?.role ?? (plan.kind === "bench" ? "SUB" : "STARTER");

@@ -125,7 +125,7 @@ function PlayerPanel({
             {captainPending ? "Saving captain…" : "Make captain"}
           </Button>
         )}
-        <Link href={sub ? `/leagues/${leagueId}/market` : `/leagues/${leagueId}/market?position=${p.position}`} className={buttonStyles({ variant: "secondary", size: "lg" })}>
+        <Link href={`/leagues/${leagueId}/market?position=${p.position}&out=${p.id}`} className={buttonStyles({ variant: "secondary", size: "lg" })}>
           <Search aria-hidden className="size-4" /> Find a replacement
         </Link>
         {!editable && (
