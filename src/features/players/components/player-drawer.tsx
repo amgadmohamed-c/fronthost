@@ -41,7 +41,6 @@ function PlayerDetailBody({ leagueId, player, onDone }: { leagueId: string; play
   const inSquad = !!team?.slots.some((s) => s.player?.id === player.id);
   const size = team ? squadSize(team.rules) : null;
   const filled = team ? team.slots.filter((s) => s.player).length : 0;
-  const full = size !== null && filled >= size;
 
   const stats: [string, ReactNode, ReactNode][] = [
     ["Salary", formatPrice(player.price), <PriceChange key="c" value={player.priceChange} />],
@@ -119,19 +118,15 @@ function PlayerDetailBody({ leagueId, player, onDone }: { leagueId: string; play
             <div className="animate-rise space-y-3">
               <p className="text-sm text-pretty">
                 Bring in <strong>{player.name}</strong> for <strong className="tabular-nums">{formatPrice(player.price)}</strong>?{" "}
-                {full ? (
+                {check.outgoing ? (
                   <>
-                    Your squad is full ({filled} of {size}: {team!.rules.starters} starters + {team!.rules.subs} sub), so{" "}
-                    <strong>{check.outgoing!.name}</strong> ({formatPrice(check.outgoing!.price)}) goes out.
+                    <strong>{check.outgoing.name}</strong> ({formatPrice(check.outgoing.price)}) goes out, so you&apos;ll have{" "}
+                    <strong className="tabular-nums">{formatPrice(check.remainingAfter)}</strong> left.
                   </>
-                ) : size !== null ? (
-                  `That makes ${filled + 1} of ${size}.`
                 ) : (
-                  "You'll place them on My Team."
-                )}
-                {team && (
                   <>
-                    {" "}You have <strong className="tabular-nums">{formatPrice(team.budget.remaining)}</strong> left before selling.
+                    That makes {filled + 1} of {size ?? "six"}, and you&apos;ll have{" "}
+                    <strong className="tabular-nums">{formatPrice(check.remainingAfter)}</strong> left.
                   </>
                 )}
               </p>

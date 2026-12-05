@@ -1,6 +1,6 @@
 import { mockCall, MockError } from "@/shared/lib/mock";
-import { planSigningSeat, signingCandidates } from "../domain/lineup";
-import { formationPositions, type MyTeam, type Slot, type SquadPlayer } from "../domain/types";
+import { buildLineup, planSeat, roundMoney } from "../domain/lineup";
+import type { MyTeam, Slot, SquadPlayer } from "../domain/types";
 import type { CreateTeamInput, TeamRepository } from "./repository";
 import { myTeamFixture } from "./fixtures";
 
@@ -11,17 +11,9 @@ const forLeague = (leagueId: string) => {
   return store.get(leagueId)!;
 };
 
-/** An empty squad: the formation's starter slots (all empty) plus the bench. */
-function emptySlots(): Slot[] {
-  const rules = myTeamFixture.rules;
-  const starters: Slot[] = formationPositions(rules.formation, rules.goalkeepers).map((position, i) => ({
-    id: `s${i + 1}`,
-    role: "STARTER",
-    position,
-    player: null,
-  }));
-  const bench: Slot[] = Array.from({ length: rules.subs }, (_, i) => ({ id: `sub${i + 1}`, role: "SUB", position: null, player: null }));
-  return [...starters, ...bench];
+/** An empty squad: the default shape's starter slots (all empty) plus the bench. */
+function emptyLineup(): { slots: Slot[]; formation: MyTeam["rules"]["formation"] } {
+  return buildLineup([], [], myTeamFixture.rules);
 }
 
 export const mockTeamRepository: TeamRepository = {
@@ -34,18 +26,20 @@ export const mockTeamRepository: TeamRepository = {
         if (name.length < 3) throw new MockError("Team names need at least 3 characters.");
         if (store.has(leagueId)) throw new MockError("You already have a team in this league.");
         const { budget } = myTeamFixture.rules;
+        const lineup = emptyLineup();
         const team: MyTeam = {
           ...structuredClone(myTeamFixture),
           id: `team-${leagueId}`,
           leagueId,
           name,
-          slots: emptySlots(),
+          slots: lineup.slots,
           captainId: null,
           budget: { total: budget, spent: 0, remaining: budget },
           transfers: { free: myTeamFixture.rules.freeTransfers, used: 0 },
           totalPoints: 0,
           rank: 0,
           managers: 0,
+          rules: { ...myTeamFixture.rules, formation: lineup.formation },
         };
         store.set(leagueId, team);
         return team;
@@ -74,28 +68,32 @@ export const mockTeamRepository: TeamRepository = {
         const { player, playerOutId } = input;
         if (team.slots.some((s) => s.player?.id === player.id)) throw new MockError(`${player.name} is already in your squad.`);
 
-        const plan = planSigningSeat(team);
-        const outgoing =
-          (playerOutId ? team.slots.find((s) => s.player?.id === playerOutId) : undefined) ??
-          (plan.kind === "swap" ? signingCandidates(team, player.position)[0] : undefined) ??
-          null;
-        const seat =
-          outgoing ??
-          (plan.kind === "bench"
-            ? team.slots.find((s) => s.role === "SUB" && !s.player)
-            : team.slots.find((s) => s.role === "STARTER" && !s.player));
-        if (!seat) throw new MockError("No room in the squad: swap someone out first.");
+        // Seat the signing the same way the real API does: start, bench or same-line swap.
+        const plan = planSeat(team, player.position);
+        if (plan.kind === "blocked") throw new MockError(plan.reason);
+        const requestedOut = playerOutId ? team.slots.find((s) => s.player?.id === playerOutId) : null;
+        const plannedOut = plan.kind === "swap" ? plan.candidates[0] : null;
+        const outgoing = requestedOut ?? plannedOut;
+        const role = outgoing?.role ?? (plan.kind === "bench" ? "SUB" : "STARTER");
+
+        // Sell at the outgoing player's current price, then buy: the remainder is derived from
+        // money actually spent, not from whatever the old slot happened to hold.
+        const refund = outgoing?.player?.price ?? 0;
+        const remaining = roundMoney(team.budget.remaining + refund - player.price);
+        if (remaining < -1e-9) throw new MockError(`Over budget by ${roundMoney(-remaining).toFixed(2)}m.`);
 
         const signed: SquadPlayer = { ...player, games: 0, pointsPerGame: null, points: 0, status: "AVAILABLE" };
-        const refund = outgoing?.player?.price ?? 0;
-        const remaining = Math.round((team.budget.remaining + refund - player.price) * 100) / 100;
-        if (remaining < 0) throw new MockError(`Over budget by ${(-remaining).toFixed(2)}m.`);
+        const kept = team.slots.filter((s) => s.player && s.player.id !== outgoing?.player?.id);
+        const starters = kept.filter((s) => s.role === "STARTER").map((s) => s.player!);
+        const subs = kept.filter((s) => s.role === "SUB").map((s) => s.player!);
+        if (role === "STARTER") starters.push(signed);
+        else subs.push(signed);
 
-        if (outgoing) outgoing.player = null;
-        seat.player = signed;
-        seat.position = player.position;
-        team.budget.spent = Math.round((team.budget.total - remaining) * 100) / 100;
-        team.budget.remaining = remaining;
+        const lineup = buildLineup(starters, subs, team.rules);
+        team.slots = lineup.slots;
+        team.rules = { ...team.rules, formation: lineup.formation };
+        if (team.captainId === outgoing?.player?.id) team.captainId = null;
+        team.budget = { total: team.budget.total, spent: roundMoney(team.budget.total - remaining), remaining };
         return team;
       },
       { honorEmpty: false },

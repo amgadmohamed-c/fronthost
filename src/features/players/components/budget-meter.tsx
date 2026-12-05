@@ -11,7 +11,7 @@ export function BudgetMeter({ team, pending }: { team: MyTeam | null | undefined
       </LoadingRegion>
     );
   if (!team) return <p className="text-sm text-muted">No squad yet: your first signing starts it.</p>;
-  const used = team.budget.spent / team.budget.total;
+  const used = team.budget.total > 0 ? Math.min(1, Math.max(0, team.budget.spent / team.budget.total)) : 0;
   const filled = team.slots.filter((s) => s.player).length;
   const gks = team.slots.filter((s) => s.role === "STARTER" && s.player?.position === "GK").length;
   return (
