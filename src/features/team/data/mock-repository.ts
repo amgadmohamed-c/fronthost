@@ -1,4 +1,5 @@
 import { mockCall, MockError } from "@/shared/lib/mock";
+import { planSigningSeat, signingCandidates } from "../domain/lineup";
 import { formationPositions, type MyTeam, type Slot, type SquadPlayer } from "../domain/types";
 import type { CreateTeamInput, TeamRepository } from "./repository";
 import { myTeamFixture } from "./fixtures";
@@ -73,12 +74,16 @@ export const mockTeamRepository: TeamRepository = {
         const { player, playerOutId } = input;
         if (team.slots.some((s) => s.player?.id === player.id)) throw new MockError(`${player.name} is already in your squad.`);
 
-        const outgoing = playerOutId ? team.slots.find((s) => s.player?.id === playerOutId) : null;
-        const free =
-          team.slots.find((s) => !s.player && s.role === "STARTER" && s.position === player.position) ??
-          team.slots.find((s) => !s.player && s.role === "STARTER") ??
-          team.slots.find((s) => !s.player);
-        const seat = outgoing ?? free;
+        const plan = planSigningSeat(team);
+        const outgoing =
+          (playerOutId ? team.slots.find((s) => s.player?.id === playerOutId) : undefined) ??
+          (plan.kind === "swap" ? signingCandidates(team, player.position)[0] : undefined) ??
+          null;
+        const seat =
+          outgoing ??
+          (plan.kind === "bench"
+            ? team.slots.find((s) => s.role === "SUB" && !s.player)
+            : team.slots.find((s) => s.role === "STARTER" && !s.player));
         if (!seat) throw new MockError("No room in the squad: swap someone out first.");
 
         const signed: SquadPlayer = { ...player, games: 0, pointsPerGame: null, points: 0, status: "AVAILABLE" };
@@ -88,7 +93,7 @@ export const mockTeamRepository: TeamRepository = {
 
         if (outgoing) outgoing.player = null;
         seat.player = signed;
-        if (seat.role === "SUB") seat.position = player.position;
+        seat.position = player.position;
         team.budget.spent = Math.round((team.budget.total - remaining) * 100) / 100;
         team.budget.remaining = remaining;
         return team;

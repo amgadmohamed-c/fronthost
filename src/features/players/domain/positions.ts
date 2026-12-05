@@ -1,5 +1,8 @@
 import type { MyTeam } from "@/features/team";
+import { lineDemand } from "@/features/team/domain/lineup";
 import type { Player, Position } from "./types";
+
+export { lineDemand };
 
 export const POSITION_ORDER: readonly Position[] = ["GK", "DEF", "MID", "ATT"];
 
@@ -30,12 +33,6 @@ export interface PositionSummary {
   need: number;
   /** your substitute plays this position */
   onBench: boolean;
-}
-
-/** Starters per line from `team.rules` (formation is DEF-MID-ATT, plus `goalkeepers`). */
-export function lineDemand(rules: MyTeam["rules"]): Record<Position, number> {
-  const [def = 0, mid = 0, att = 0] = rules.formation.split("-").map(Number);
-  return { GK: rules.goalkeepers, DEF: def, MID: mid, ATT: att };
 }
 
 export function summarizePositions(players: Player[], team: MyTeam | null | undefined): PositionSummary[] {

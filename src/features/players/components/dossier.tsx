@@ -82,7 +82,7 @@ export function Dossier({ leagueId, player: p, team, onDetails, onSigned }: { le
             <span>Your squad</span>
             <span className="font-display text-[0.8125rem] tracking-normal normal-case tabular-nums">{formatPrice(team.budget.remaining)} left</span>
           </p>
-          <ul className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${team.slots.length}, minmax(0, 2.75rem))` }}>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
             {team.slots.map((s) => {
               const pos = s.player?.position ?? s.position;
               const match = pos === p.position;
@@ -93,7 +93,7 @@ export function Dossier({ leagueId, player: p, team, onDetails, onSigned }: { le
                   key={s.id}
                   aria-label={label}
                   className={cn(
-                    "flex aspect-square flex-col items-center justify-center border text-center leading-none",
+                    "flex aspect-square w-11 flex-col items-center justify-center border text-center leading-none",
                     out ? "border-night-accent bg-night-accent text-night" : match ? "border-night-accent text-chalk" : "border-night-line text-muted",
                     !s.player && "border-dashed",
                   )}

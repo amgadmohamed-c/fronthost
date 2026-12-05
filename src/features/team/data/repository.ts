@@ -2,7 +2,7 @@ import type { MyTeam, SignablePlayer } from "../domain/types";
 
 export interface SignPlayerInput {
   player: SignablePlayer;
-  /** the player they replace when the squad is full (same line, so the formation still holds) */
+  /** the player they replace when the squad is full (any line; the new player takes their place) */
   playerOutId?: string;
   /** one key per signing attempt: the API replays a duplicate instead of charging it twice */
   idempotencyKey: string;

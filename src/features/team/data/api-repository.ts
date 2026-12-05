@@ -1,5 +1,6 @@
 import { ApiError, apiFetch, fromApiPosition, toApiPosition, type Dto } from "@/shared/api";
-import { formationPositions, type FormationCode, type MyTeam, type Slot, type SquadPlayer, type TeamRules } from "../domain/types";
+import { planSigningSeat, signingCandidates } from "../domain/lineup";
+import { formationPositions, SQUAD_RULES, type FormationCode, type MyTeam, type Slot, type SquadPlayer, type TeamRules } from "../domain/types";
 import type { CreateTeamInput, SignPlayerInput, TeamRepository } from "./repository";
 import { rememberCaptain, readCaptain } from "./captain-cache";
 
@@ -45,25 +46,46 @@ function toSquadPlayer(dto: SquadSlotDto, roster: Map<string, PlayerDto>): Squad
  * The rule snapshot is per league and far richer than the UI needs: keep the squad-shape fields
  * and derive the legal formations from the per-position min/max the same rules carry.
  */
-function toTeamRules(config: RulesDto, squad: SquadSlotDto[]): TeamRules {
+export function toTeamRules(config: RulesDto, squad: SquadSlotDto[]): TeamRules {
   const { startersCount, maxSubstitutes, positionConstraints } = config.formation;
   const { enabled, starters } = positionConstraints;
   const goalkeepers = enabled ? starters.GK.min : 1;
   const outfield = Math.max(0, startersCount - goalkeepers);
-  const bounds = (p: ApiPosition) => (enabled ? { min: starters[p].min, max: starters[p].max } : { min: 0, max: outfield });
+  const fallback = (): FormationCode => {
+    const def = Math.min(2, outfield);
+    const mid = Math.min(1, outfield - def);
+    return outfieldCode(def, mid, Math.max(0, outfield - def - mid));
+  };
 
-  const formations: FormationCode[] = [];
-  for (let def = bounds("DEF").min; def <= bounds("DEF").max; def++)
-    for (let mid = bounds("MID").min; mid <= bounds("MID").max; mid++) {
-      const att = outfield - def - mid;
-      if (att >= bounds("ST").min && att <= bounds("ST").max) formations.push(outfieldCode(def, mid, att));
-    }
+  let formations: FormationCode[];
+  if (enabled) {
+    const bounds = (p: ApiPosition) => ({ min: starters[p].min, max: starters[p].max });
+    formations = [];
+    for (let def = bounds("DEF").min; def <= bounds("DEF").max; def++)
+      for (let mid = bounds("MID").min; mid <= bounds("MID").max; mid++) {
+        const att = outfield - def - mid;
+        if (att >= bounds("ST").min && att <= bounds("ST").max) formations.push(outfieldCode(def, mid, att));
+      }
+  } else {
+    // The backend leaves positions unconstrained, but this is still five-a-side: show the shapes
+    // the game supports so every line (especially DEF and MID) has a place on the pitch. Without
+    // this, an empty team fell back to "0-0-4" and could only ever buy a keeper and four strikers.
+    formations = SQUAD_RULES.formations.filter(
+      (code) => code.split("-").reduce((sum, n) => sum + Number(n), 0) === outfield,
+    );
+  }
+  if (!formations.length) formations = [fallback()];
 
-  // The squad itself is the best answer to "which formation is this?"; fall back to the first legal one.
+  // Respect the squad's own shape when it is a complete, supported formation; otherwise show the
+  // default one (2-1-1), so a legacy all-striker squad still gets DEF/MID places to sign into.
   const counts: Record<ApiPosition, number> = { GK: 0, DEF: 0, MID: 0, ST: 0 };
   for (const slot of squad) if (slot.slot === "STARTER") counts[slot.assignedPosition] += 1;
   const actual = outfieldCode(counts.DEF, counts.MID, counts.ST);
-  const formation = (counts.DEF + counts.MID + counts.ST > 0 && (formations.includes(actual) || !enabled) ? actual : formations[0]) ?? "2-1-1";
+  const complete = counts.DEF + counts.MID + counts.ST === outfield;
+  const preferred = SQUAD_RULES.defaultFormation;
+  const formation = complete && formations.includes(actual)
+    ? actual
+    : (formations.includes(preferred) ? preferred : formations[0]!);
 
   return {
     budget: config.budget.initialBudgetUnits,
@@ -204,24 +226,33 @@ export const apiTeamRepository: TeamRepository = {
     const current = await loadMyTeam(leagueId);
     if (!current) throw new ApiError("You don't have a team in this league yet.", 409);
 
-    // Seat choice is the app's, not the server's: keep the swap-out's seat, else the first free
-    // spot on the pitch, else the bench. The server validates the rest (budget, rules, deadline).
-    const outgoing = input.playerOutId ? current.slots.find((s) => s.player?.id === input.playerOutId) : null;
-    const free =
-      current.slots.find((s) => !s.player && s.role === "STARTER" && s.position === input.player.position) ??
-      current.slots.find((s) => !s.player && s.role === "STARTER") ??
-      current.slots.find((s) => !s.player) ??
+    // Seat choice is the app's, not the server's. Prefer the wrapper's chosen swap-out; otherwise
+    // follow the lineup plan (fill the pitch, make room for a new line, then use the bench). The
+    // incoming player is always assigned their own line so a defender bought for a striker shows
+    // up as a defender and not as another attacker.
+    const plan = planSigningSeat(current);
+    const outgoing =
+      (input.playerOutId ? current.slots.find((s) => s.player?.id === input.playerOutId) : undefined) ??
+      (plan.kind === "swap"
+        ? (signingCandidates(current, input.player.position).find(
+            (s) => current.budget.remaining + s.player.price >= input.player.price,
+          ) ?? signingCandidates(current, input.player.position)[0])
+        : undefined) ??
       null;
-    const seat = outgoing ?? free;
+    const role: "STARTER" | "SUB" = outgoing
+      ? outgoing.role
+      : plan.kind === "bench"
+        ? "SUB"
+        : "STARTER";
 
     // `slot`/`assignedPosition` are untyped objects in the spec (Nest DTO quirk): send the values
     // the server documents for squad slots and normalise whatever it answers back.
     const body = {
       idempotencyKey: input.idempotencyKey,
       playerInId: input.player.id,
-      playerOutId: input.playerOutId,
-      slot: seat?.role === "SUB" ? "SUBSTITUTE" : "STARTER",
-      assignedPosition: toApiPosition(seat?.position ?? input.player.position),
+      playerOutId: outgoing?.player?.id,
+      slot: role === "SUB" ? "SUBSTITUTE" : "STARTER",
+      assignedPosition: toApiPosition(input.player.position),
     } as unknown as Dto<"TransferDto">;
 
     await apiFetch(`${base}/teams/me/transfers`, { method: "POST", body });
