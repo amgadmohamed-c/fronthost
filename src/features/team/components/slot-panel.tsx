@@ -1,11 +1,13 @@
 "use client";
 
-import { Armchair, Check, Crown, Lock, MousePointerClick, Search } from "lucide-react";
+import { Armchair, ArrowLeftRight, Check, Crown, Lock, MousePointerClick, Search } from "lucide-react";
 import Link from "next/link";
 import { formatPrice } from "@/shared/lib/format";
 import { lineLabel } from "@/shared/pitch";
 import { Avatar, Badge, Button, buttonStyles } from "@/shared/ui";
+import { substitutionOptions } from "../domain/lineup";
 import { canEditTeam, type MyTeam, type Slot } from "../domain/types";
+import { useSubstitutePlayer } from "../hooks/use-team";
 
 export function SlotPanel({
   team,
@@ -13,12 +15,15 @@ export function SlotPanel({
   leagueId,
   onSetCaptain,
   captainPending,
+  onSubstituted,
 }: {
   team: MyTeam;
   slot: Slot | null;
   leagueId: string;
   onSetCaptain: (playerId: string) => void;
   captainPending: boolean;
+  /** select the slot the incoming bench player lands in, so the panel follows the swap */
+  onSubstituted?: (slotId: string) => void;
 }) {
   const editable = canEditTeam(team);
   const captain = team.slots.find((s) => s.player?.id === team.captainId)?.player;
@@ -54,7 +59,16 @@ export function SlotPanel({
           </Link>
         </div>
       ) : (
-        <PlayerPanel key={slot.id} team={team} slot={{ ...slot, player: slot.player }} leagueId={leagueId} editable={editable} onSetCaptain={onSetCaptain} captainPending={captainPending} />
+        <PlayerPanel
+          key={slot.id}
+          team={team}
+          slot={{ ...slot, player: slot.player }}
+          leagueId={leagueId}
+          editable={editable}
+          onSetCaptain={onSetCaptain}
+          captainPending={captainPending}
+          onSubstituted={onSubstituted}
+        />
       )}
     </aside>
   );
@@ -67,6 +81,7 @@ function PlayerPanel({
   editable,
   onSetCaptain,
   captainPending,
+  onSubstituted,
 }: {
   team: MyTeam;
   slot: Slot & { player: NonNullable<Slot["player"]> };
@@ -74,10 +89,16 @@ function PlayerPanel({
   editable: boolean;
   onSetCaptain: (playerId: string) => void;
   captainPending: boolean;
+  onSubstituted?: (slotId: string) => void;
 }) {
   const p = slot.player;
   const isCaptain = p.id === team.captainId;
   const sub = slot.role === "SUB";
+  const substitute = useSubstitutePlayer(leagueId, (next, input) => {
+    const nextSlot = next.slots.find((s) => s.player?.id === input.benchPlayerId);
+    if (nextSlot) onSubstituted?.(nextSlot.id);
+  });
+  const benchOptions = substitutionOptions(team, p.id);
   return (
     <div className="animate-rise">
       <div className="flex items-center gap-3">
@@ -125,7 +146,50 @@ function PlayerPanel({
             {captainPending ? "Saving captain…" : "Make captain"}
           </Button>
         )}
-        <Link href={`/leagues/${leagueId}/market?position=${p.position}&out=${p.id}`} className={buttonStyles({ variant: "secondary", size: "lg" })}>
+
+        <section aria-labelledby="substitution-heading" className="rounded-panel border border-line bg-bg p-3">
+          <h3 id="substitution-heading" className="flex items-center gap-2 text-[0.8125rem] font-semibold">
+            <ArrowLeftRight aria-hidden className="size-3.5 text-primary" />
+            {sub ? "Bring into the XI" : "Substitute from the bench"}
+          </h3>
+          {benchOptions.length ? (
+            <ul className="mt-2 space-y-1.5">
+              {benchOptions.map((option) => (
+                <li key={option.slotId}>
+                  <button
+                    type="button"
+                    disabled={!editable || !option.allowed || substitute.isPending}
+                    onClick={() =>
+                      substitute.mutate(
+                        sub
+                          ? { benchPlayerId: p.id, starterPlayerId: option.player.id }
+                          : { benchPlayerId: option.player.id, starterPlayerId: p.id },
+                      )
+                    }
+                    className="flex min-h-10 w-full items-center gap-2 rounded-control border border-line bg-elevated px-2.5 py-1.5 text-left text-sm transition-colors duration-(--dur-instant) hover:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">
+                        {sub ? `For ${option.player.name}` : `${option.player.name} on`}
+                      </span>
+                      <span className="block text-[0.75rem] text-muted">
+                        {option.player.position} · {option.formationAfter}
+                        {option.reason ? ` · ${option.reason}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[0.75rem] font-semibold text-primary">{substitute.isPending ? "Saving…" : "Sub"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-[0.8125rem] text-muted">
+              {sub ? "No starter can come off for this player without breaking the XI." : "Your bench is empty — sign a substitute in the market."}
+            </p>
+          )}
+        </section>
+
+        <Link href={`/leagues/${leagueId}/market?position=ALL&out=${p.id}`} className={buttonStyles({ variant: "secondary", size: "lg" })}>
           <Search aria-hidden className="size-4" /> Find a replacement
         </Link>
         {!editable && (

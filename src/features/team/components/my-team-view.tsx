@@ -67,6 +67,7 @@ export function MyTeamView({ leagueId }: { leagueId: string }) {
             leagueId={leagueId}
             onSetCaptain={(id) => setCaptain.mutate(id)}
             captainPending={setCaptain.isPending}
+            onSubstituted={setSelectedSlotId}
           />
         </div>
       </div>

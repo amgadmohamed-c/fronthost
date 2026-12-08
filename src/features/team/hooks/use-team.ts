@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { formatPrice } from "@/shared/lib/format";
 import type { SignablePlayer } from "../domain/types";
 import { teamRepository } from "../data";
+import type { SubstitutePlayerInput } from "../data/repository";
 
 export const teamKeys = { mine: (leagueId: string) => ["team", leagueId, "mine"] as const };
 
@@ -57,5 +58,27 @@ export function useSignPlayer(leagueId: string) {
       });
     },
     onError: (err) => toast.error("Transfer not completed", { description: err instanceof Error ? err.message : "Try again." }),
+  });
+}
+
+/**
+ * Bench ↔ XI substitution. The repository validates the resulting formation (cross-position is
+ * fine; an illegal XI is rejected), returns the rebuilt lineup, and the query cache is updated in
+ * place so the pitch and list redraw without a refetch or page reload.
+ */
+export function useSubstitutePlayer(leagueId: string, onSubstituted?: (team: Awaited<ReturnType<typeof teamRepository.substitutePlayer>>, input: SubstitutePlayerInput) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SubstitutePlayerInput) => teamRepository.substitutePlayer(leagueId, input),
+    onSuccess: (team, input) => {
+      qc.setQueryData(teamKeys.mine(leagueId), team);
+      const bench = team.slots.find((s) => s.player?.id === input.benchPlayerId)?.player;
+      const starter = team.slots.find((s) => s.player?.id === input.starterPlayerId)?.player;
+      toast.success(`${bench?.name ?? "Substitute"} is in the XI`, {
+        description: starter ? `${starter.name} moves to the bench.` : "The lineup is updated.",
+      });
+      onSubstituted?.(team, input);
+    },
+    onError: (err) => toast.error("Substitution not completed", { description: err instanceof Error ? err.message : "Try again." }),
   });
 }

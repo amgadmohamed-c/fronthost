@@ -9,7 +9,7 @@ import { cn } from "@/shared/lib/cn";
 import { formatPrice } from "@/shared/lib/format";
 import { Button, EmptyState, ErrorState, Sheet, TextField, buttonStyles } from "@/shared/ui";
 import { LENS_ORDER, lensPlural, parseLens, type Lens } from "../domain/positions";
-import type { Player, PlayerSort, Position } from "../domain/types";
+import type { Player, PlayerSort } from "../domain/types";
 import { useDebouncedValue, usePlayers } from "../hooks/use-players";
 import { DiamondRoster } from "./diamond-roster";
 import { Dossier } from "./dossier";

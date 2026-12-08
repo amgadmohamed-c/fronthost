@@ -112,7 +112,7 @@ function SquadBoard({ team, href }: { team: MyTeam; href: (position: string, out
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2">
               {seats.map((slot) => (
                 <li key={slot.id} className="animate-rise stagger" style={stagger(n++)}>
-                  <SeatCard slot={slot} captain={slot.player?.id === team.captainId} href={slot.player ? href(slot.player.position, slot.player.id) : href(line)} />
+                  <SeatCard slot={slot} captain={slot.player?.id === team.captainId} href={slot.player ? href("ALL", slot.player.id) : href(line)} />
                 </li>
               ))}
             </ul>
@@ -128,7 +128,7 @@ function SquadBoard({ team, href }: { team: MyTeam; href: (position: string, out
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2">
             {bench.map((slot) => (
               <li key={slot.id} className="animate-rise stagger" style={stagger(n++)}>
-                <SeatCard slot={slot} captain={false} href={slot.player ? href(slot.player.position, slot.player.id) : href("ALL")} />
+                <SeatCard slot={slot} captain={false} href={slot.player ? href("ALL", slot.player.id) : href("ALL")} />
               </li>
             ))}
           </ul>

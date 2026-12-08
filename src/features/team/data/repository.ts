@@ -12,6 +12,13 @@ export interface CreateTeamInput {
   name: string;
 }
 
+export interface SubstitutePlayerInput {
+  /** the bench player coming into the starting XI */
+  benchPlayerId: string;
+  /** the starter going to the bench */
+  starterPlayerId: string;
+}
+
 export interface TeamRepository {
   /** null = the signed-in user has no team in this league yet */
   getMyTeam(leagueId: string): Promise<MyTeam | null>;
@@ -23,4 +30,6 @@ export interface TeamRepository {
   setCaptain(leagueId: string, playerId: string): Promise<MyTeam>;
   /** transfer window action: the repository seats the player and returns the refreshed team */
   signPlayer(leagueId: string, input: SignPlayerInput): Promise<MyTeam>;
+  /** swap one starter with one bench player, keeping the squad and recalculating the formation */
+  substitutePlayer(leagueId: string, input: SubstitutePlayerInput): Promise<MyTeam>;
 }

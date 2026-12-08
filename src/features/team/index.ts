@@ -1,8 +1,31 @@
-export type { FormationCode, MyTeam, SignablePlayer, Slot, SquadPlayer, TeamRules } from "./domain/types";
+export type { FormationCode, MyTeam, SignablePlayer, Slot, SlotRole, SquadPlayer, TeamRules } from "./domain/types";
 export { SQUAD_RULES, squadSize } from "./domain/types";
-export { buildLineup, canSwap, countByLine, isInSquad, isLegalSquad, lineBounds, planSeat, previewSwap, resolveFormation, roundMoney, squadPlayers, swapBlockReason, swapCandidates } from "./domain/lineup";
-export type { FormationShape, Lineup, SeatPlan, SwapPreview } from "./domain/lineup";
-export { useMyTeam, useCreateTeam, useSetCaptain, useSignPlayer } from "./hooks/use-team";
+export {
+  applySubstitution,
+  buildLineup,
+  canSubstitute,
+  canSwap,
+  countByLine,
+  isInSquad,
+  isLegalLineup,
+  isLegalSquad,
+  legalFormations,
+  lineBounds,
+  lineupIssue,
+  lineLimits,
+  parseFormation,
+  planSeat,
+  previewSwap,
+  resolveFormation,
+  roundMoney,
+  squadPlayers,
+  substitutionBlockReason,
+  substitutionOptions,
+  swapBlockReason,
+  swapCandidates,
+} from "./domain/lineup";
+export type { FormationShape, LineLimit, LineLimits, Lineup, SeatPlan, SubstitutionOption, SwapPreview } from "./domain/lineup";
+export { useMyTeam, useCreateTeam, useSetCaptain, useSignPlayer, useSubstitutePlayer } from "./hooks/use-team";
 export { MyTeamView } from "./components/my-team-view";
 export { TeamSnapshot } from "./components/team-snapshot";
 export { LivePitch } from "./components/live-pitch";

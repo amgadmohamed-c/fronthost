@@ -1,9 +1,10 @@
 import { ApiError, apiFetch, fromApiPosition, toApiPosition, type Dto } from "@/shared/api";
-import { deriveBudget } from "../domain/budget";
-import { buildLineup, canSwap, planSeat, roundMoney, swapBlockReason } from "../domain/lineup";
-import type { FormationCode, MyTeam, Slot, SquadPlayer, TeamRules } from "../domain/types";
-import type { CreateTeamInput, SignPlayerInput, TeamRepository } from "./repository";
+import { budgetFromRemaining } from "../domain/budget";
+import { applySubstitution, buildLineup, canSwap, isLegalLineup, planSeat, roundMoney, substitutionBlockReason, swapBlockReason } from "../domain/lineup";
+import { canEditTeam, type FormationCode, type MyTeam, type Slot, type SquadPlayer, type TeamRules } from "../domain/types";
+import type { CreateTeamInput, SignPlayerInput, SubstitutePlayerInput, TeamRepository } from "./repository";
 import { rememberCaptain, readCaptain } from "./captain-cache";
+import { forgetLineup, readLineup, rememberLineup, type LineupPick } from "./lineup-cache";
 
 type TeamDto = Dto<"MyTeamResponseDto">;
 type SquadSlotDto = Dto<"SquadSlotResponseDto">;
@@ -78,17 +79,48 @@ function toTeamRules(config: RulesDto): TeamRules {
   };
 }
 
-/** Map the server squad to domain players, then rebuild slots + formation from their real lines. */
-function toLineup(squad: SquadSlotDto[], rules: TeamRules, roster: Map<string, PlayerDto>): { slots: Slot[]; rules: TeamRules } {
+/**
+ * Map the server squad to domain players, then rebuild slots + formation from their real lines.
+ * A locally-saved substitution is applied only when its ids exactly match the live squad and the
+ * saved XI is still legal; otherwise the server's own STARTER/SUBSTITUTE flags win.
+ */
+function toLineup(
+  squad: SquadSlotDto[],
+  rules: TeamRules,
+  roster: Map<string, PlayerDto>,
+  cached: LineupPick | null,
+  teamId: string,
+): { slots: Slot[]; rules: TeamRules; usedCache: boolean } {
   const players = squad.map((slot) => ({ slot, player: toSquadPlayer(slot, roster) }));
-  // Anything that isn't explicitly a starter is a substitute. Matching "SUBSTITUTE" exactly used to
-  // drop any player the server labelled differently (SUB, BENCH, ...): they vanished from the pitch
-  // but were still charged to the budget, so the money no longer added up.
-  const isStarter = (p: { slot: SquadSlotDto }) => String(p.slot.slot).toUpperCase() === "STARTER";
-  const starters = players.filter(isStarter).map((p) => p.player);
-  const subs = players.filter((p) => !isStarter(p)).map((p) => p.player);
+  const byId = new Map(players.map((entry) => [entry.player.id, entry.player]));
+  let starters: SquadPlayer[] | null = null;
+  let subs: SquadPlayer[] | null = null;
+  let usedCache = false;
+
+  if (cached && cached.teamId === teamId) {
+    const cachedIds = [...cached.starterIds, ...cached.benchIds];
+    const squadIds = new Set(byId.keys());
+    const unique = new Set(cachedIds).size === cachedIds.length;
+    const coversSquad = cachedIds.length === squadIds.size && cachedIds.every((id) => squadIds.has(id));
+    const savedStarters = cached.starterIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+    if (unique && coversSquad && cached.starterIds.length === rules.starters && cached.benchIds.length <= rules.subs && isLegalLineup(savedStarters, rules)) {
+      starters = savedStarters;
+      subs = cached.benchIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+      usedCache = true;
+    }
+  }
+
+  if (!starters || !subs) {
+    // Anything that isn't explicitly a starter is a substitute. Matching "SUBSTITUTE" exactly used
+    // to drop any player the server labelled differently (SUB, BENCH, ...): they vanished from the
+    // pitch but were still charged to the budget, so the money no longer added up.
+    const isStarter = (p: { slot: SquadSlotDto }) => String(p.slot.slot).toUpperCase() === "STARTER";
+    starters = players.filter(isStarter).map((p) => p.player);
+    subs = players.filter((p) => !isStarter(p)).map((p) => p.player);
+  }
+
   const lineup = buildLineup(starters, subs, rules);
-  return { slots: lineup.slots, rules: { ...rules, formation: lineup.formation } };
+  return { slots: lineup.slots, rules: { ...rules, formation: lineup.formation }, usedCache };
 }
 
 /** The gameweek the team is playing in: the open one, else the latest that exists. */
@@ -119,16 +151,22 @@ async function loadMyTeam(leagueId: string): Promise<MyTeam | null> {
   ]);
 
   const roster = new Map(rosterPage.items.map((p) => [p.id, p]));
-  const { slots, rules } = toLineup(team.squad, toTeamRules(ruleVersion.resolved), roster);
+  const cached = readLineup(leagueId);
+  const { slots, rules, usedCache } = toLineup(team.squad, toTeamRules(ruleVersion.resolved), roster, cached, team.id);
+  // A cache whose ids no longer match the live squad (e.g. after a transfer) is discarded.
+  if (cached && !usedCache) forgetLineup(leagueId);
   const me = standings?.standings.find((s) => s.teamId === team.id);
   const captain = readCaptain(leagueId);
   const squadIds = new Set(team.squad.map((s) => s.playerId));
 
-  // Money is derived from the players you actually own, so "spent" always equals the sum of the
-  // prices on screen. The server's balance is only used to flag a mismatch.
-  const budget = deriveBudget(rules.budget, team.squad.map((s) => s.priceUnits));
-  if (Math.abs(budget.remaining - round(team.budgetUnits, 2)) > 0.005) {
-    console.warn(`[budget] squad prices say ${budget.remaining} left but the server says ${team.budgetUnits}`);
+  // The server's balance is the money that actually exists: every transfer debits/credits it, while
+  // a salary review does not. Deriving it from the squad's *current* prices used to disagree with the
+  // server whenever a price changed after purchase, which blocked replacements the server would allow.
+  // Use the server figure so `remaining + outgoing.price >= incoming.price` matches exactly.
+  const budget = budgetFromRemaining(rules.budget, team.budgetUnits);
+  const squadValue = roundMoney(team.squad.reduce((sum, s) => sum + s.priceUnits, 0));
+  if (Math.abs(squadValue - budget.spent) > 0.005) {
+    console.warn(`[budget] squad prices total ${squadValue} but ${budget.spent} has been spent; the server balance ${budget.remaining} is authoritative (a salary changed after purchase)`);
   }
 
   return {
@@ -188,6 +226,11 @@ export const apiTeamRepository: TeamRepository = {
     const base = `/api/v1/leagues/${leagueId}`;
     const current = await loadMyTeam(leagueId);
     if (!current) throw new ApiError("You don't have a team in this league yet.", 409);
+    if (!canEditTeam(current)) throw new ApiError("The gameweek is locked. Transfers and substitutions reopen next week.", 409);
+
+    // Read the local line-up before the refresh can invalidate it: a substitution made before
+    // this transfer must survive by moving the incoming player into the outgoing player's role.
+    const cachedBefore = readLineup(leagueId);
 
     // The app owns the seat: an explicit swap-out keeps the squad shape, otherwise the plan
     // starts the player, benches them or replaces the same line. The player always keeps their
@@ -234,11 +277,63 @@ export const apiTeamRepository: TeamRepository = {
     const refreshed = await loadMyTeam(leagueId);
     if (!refreshed) throw new ApiError("Your team disappeared. Refresh and try again.", 409);
 
+    // Keep a locally-saved substitution in sync with the transfer: the new player takes the
+    // outgoing player's role, and a free signing goes wherever the seat plan put them.
+    if (cachedBefore && cachedBefore.teamId === refreshed.id) {
+      const outId = outgoing?.player?.id;
+      const replacement = (ids: string[]) => ids.map((id) => (id === outId ? input.player.id : id));
+      const starterIds = replacement(cachedBefore.starterIds);
+      const benchIds = replacement(cachedBefore.benchIds);
+      if (!outId) (role === "STARTER" ? starterIds : benchIds).push(input.player.id);
+      const squadIds = new Set(refreshed.slots.flatMap((slot) => (slot.player ? [slot.player.id] : [])));
+      const ids = [...starterIds, ...benchIds];
+      const matches =
+        ids.length === squadIds.size &&
+        new Set(ids).size === ids.length &&
+        ids.every((id) => squadIds.has(id)) &&
+        isLegalLineup(
+          starterIds.flatMap((id) => {
+            const player = refreshed.slots.find((slot) => slot.player?.id === id)?.player;
+            return player ? [player] : [];
+          }),
+          refreshed.rules,
+        );
+      if (matches) rememberLineup(leagueId, { teamId: refreshed.id, starterIds, benchIds });
+      else forgetLineup(leagueId);
+    }
+
     // Don't overwrite the derived budget with `budgetAfterUnits`: it can disagree with the squad
     // prices on screen. Just flag a mismatch.
     if (typeof transfer?.budgetAfterUnits === "number" && Math.abs(roundMoney(transfer.budgetAfterUnits) - refreshed.budget.remaining) > 0.005) {
       console.warn(`[budget] after signing: squad says ${refreshed.budget.remaining} left, server says ${transfer.budgetAfterUnits}`);
     }
     return refreshed;
+  },
+
+  /**
+   * The public league API has no manager-lineup write (only `POST /transfers`), so the starting
+   * XI/bench swap is stored in the same small local cache as the captain and reconciled against
+   * the server squad on every read. Validation is identical to the mock and to the pitch UI.
+   */
+  async substitutePlayer(leagueId: string, input: SubstitutePlayerInput): Promise<MyTeam> {
+    const current = await loadMyTeam(leagueId);
+    if (!current) throw new ApiError("You don't have a team in this league yet.", 409);
+    if (!canEditTeam(current)) throw new ApiError("The gameweek is locked. Transfers and substitutions reopen next week.", 409);
+    if (input.benchPlayerId === input.starterPlayerId) throw new ApiError("Pick two different players.", 409);
+
+    const reason = substitutionBlockReason(current, input.benchPlayerId, input.starterPlayerId);
+    if (reason) throw new ApiError(`${reason}.`, 409);
+
+    const lineup = applySubstitution(current, input.benchPlayerId, input.starterPlayerId);
+    const starterIds = lineup.slots.filter((slot) => slot.role === "STARTER" && slot.player).map((slot) => slot.player!.id);
+    const benchIds = lineup.slots.filter((slot) => slot.role === "SUB" && slot.player).map((slot) => slot.player!.id);
+    rememberLineup(leagueId, { teamId: current.id, starterIds, benchIds });
+
+    return {
+      ...current,
+      slots: lineup.slots,
+      rules: { ...current.rules, formation: lineup.formation },
+      captainId: current.captainId === input.starterPlayerId ? null : current.captainId,
+    };
   },
 };

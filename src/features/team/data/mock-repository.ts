@@ -1,7 +1,7 @@
 import { mockCall, MockError } from "@/shared/lib/mock";
-import { buildLineup, canSwap, planSeat, roundMoney, swapBlockReason } from "../domain/lineup";
-import type { MyTeam, Slot, SquadPlayer } from "../domain/types";
-import type { CreateTeamInput, TeamRepository } from "./repository";
+import { applySubstitution, buildLineup, canSwap, planSeat, roundMoney, substitutionBlockReason, swapBlockReason } from "../domain/lineup";
+import { canEditTeam, type MyTeam, type Slot, type SquadPlayer } from "../domain/types";
+import type { CreateTeamInput, SubstitutePlayerInput, TeamRepository } from "./repository";
 import { myTeamFixture } from "./fixtures";
 
 // In-memory "server" so committed changes survive navigation within the session.
@@ -15,6 +15,12 @@ const forLeague = (leagueId: string) => {
 function emptyLineup(): { slots: Slot[]; formation: MyTeam["rules"]["formation"] } {
   return buildLineup([], [], myTeamFixture.rules);
 }
+
+function assertEditable(team: MyTeam) {
+  if (!canEditTeam(team)) throw new MockError("The gameweek is locked. Transfers and substitutions reopen next week.");
+}
+
+const filledSlot = (team: MyTeam, playerId: string) => team.slots.find((slot) => slot.player?.id === playerId) ?? null;
 
 export const mockTeamRepository: TeamRepository = {
   getMyTeam: (leagueId) => mockCall<MyTeam | null>(() => forLeague(leagueId), { empty: () => null }),
@@ -52,11 +58,12 @@ export const mockTeamRepository: TeamRepository = {
       () => {
         const team = forLeague(leagueId);
         if (team.gameweek.status !== "OPEN") throw new MockError("The gameweek is locked. Captain changes reopen next gameweek.");
-        const slot = team.slots.find((s) => s.player?.id === playerId);
+        const slot = filledSlot(team, playerId);
         if (!slot) throw new MockError("That player isn't in your squad.");
         if (slot.role === "SUB") throw new MockError(`Your captain has to be one of your ${team.rules.starters} starters.`);
-        team.captainId = playerId;
-        return team;
+        const next: MyTeam = { ...team, captainId: playerId };
+        store.set(leagueId, next);
+        return next;
       },
       { honorEmpty: false },
     ),
@@ -65,18 +72,20 @@ export const mockTeamRepository: TeamRepository = {
     mockCall(
       () => {
         const team = forLeague(leagueId);
+        assertEditable(team);
         const { player, playerOutId } = input;
-        if (team.slots.some((s) => s.player?.id === player.id)) throw new MockError(`${player.name} is already in your squad.`);
+        if (team.slots.some((slot) => slot.player?.id === player.id)) throw new MockError(`${player.name} is already in your squad.`);
 
-        // Seat the signing the same way the real API does: start, bench or same-line swap.
+        // Seat the signing the same way the real API does: start, bench or a swap. Any squad
+        // member can go out, in any line; only the resulting XI has to be legal.
         const plan = planSeat(team, player.position);
         if (plan.kind === "blocked") throw new MockError(plan.reason);
-        const requestedOut = playerOutId ? team.slots.find((s) => s.player?.id === playerOutId) : null;
+        const requestedOut = playerOutId ? filledSlot(team, playerOutId) : null;
         if (playerOutId && !requestedOut) throw new MockError("That player isn't in your squad.");
-        // any squad member can go out, as long as the shape stays legal (the formation then follows on its own)
         if (requestedOut?.player && !canSwap(team, { ...requestedOut, player: requestedOut.player }, player.position)) {
           throw new MockError(`${swapBlockReason(team, { ...requestedOut, player: requestedOut.player }, player.position) ?? "That would break your shape"}.`);
         }
+
         const plannedOut = plan.kind === "swap" ? plan.candidates[0] : null;
         const outgoing = requestedOut ?? plannedOut;
         const role = outgoing?.role ?? (plan.kind === "bench" ? "SUB" : "STARTER");
@@ -88,18 +97,48 @@ export const mockTeamRepository: TeamRepository = {
         if (remaining < -1e-9) throw new MockError(`Over budget by ${roundMoney(-remaining).toFixed(2)}m.`);
 
         const signed: SquadPlayer = { ...player, games: 0, pointsPerGame: null, points: 0, status: "AVAILABLE" };
-        const kept = team.slots.filter((s) => s.player && s.player.id !== outgoing?.player?.id);
-        const starters = kept.filter((s) => s.role === "STARTER").map((s) => s.player!);
-        const subs = kept.filter((s) => s.role === "SUB").map((s) => s.player!);
+        const kept = team.slots.filter((slot) => slot.player && slot.player.id !== outgoing?.player?.id);
+        const starters = kept.filter((slot) => slot.role === "STARTER").map((slot) => slot.player!);
+        const subs = kept.filter((slot) => slot.role === "SUB").map((slot) => slot.player!);
         if (role === "STARTER") starters.push(signed);
         else subs.push(signed);
 
         const lineup = buildLineup(starters, subs, team.rules);
-        team.slots = lineup.slots;
-        team.rules = { ...team.rules, formation: lineup.formation };
-        if (team.captainId === outgoing?.player?.id) team.captainId = null;
-        team.budget = { total: team.budget.total, spent: roundMoney(team.budget.total - remaining), remaining };
-        return team;
+        // All-or-nothing: build the next team first, then replace the stored one in one step.
+        const next: MyTeam = {
+          ...team,
+          slots: lineup.slots,
+          rules: { ...team.rules, formation: lineup.formation },
+          captainId: team.captainId === outgoing?.player?.id ? null : team.captainId,
+          budget: { total: team.budget.total, spent: roundMoney(team.budget.total - remaining), remaining },
+        };
+        store.set(leagueId, next);
+        return next;
+      },
+      { honorEmpty: false },
+    ),
+
+  substitutePlayer: (leagueId, input: SubstitutePlayerInput) =>
+    mockCall(
+      () => {
+        const team = forLeague(leagueId);
+        assertEditable(team);
+        if (input.benchPlayerId === input.starterPlayerId) throw new MockError("Pick two different players.");
+
+        // Validate first; a rejected substitution must leave the squad exactly as it was.
+        const reason = substitutionBlockReason(team, input.benchPlayerId, input.starterPlayerId);
+        if (reason) throw new MockError(`${reason}.`);
+
+        const lineup = applySubstitution(team, input.benchPlayerId, input.starterPlayerId);
+        const next: MyTeam = {
+          ...team,
+          slots: lineup.slots,
+          rules: { ...team.rules, formation: lineup.formation },
+          // A captain who drops to the bench can't stay captain.
+          captainId: team.captainId === input.starterPlayerId ? null : team.captainId,
+        };
+        store.set(leagueId, next);
+        return next;
       },
       { honorEmpty: false },
     ),

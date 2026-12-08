@@ -1,5 +1,5 @@
-import type { FormationCode, MyTeam, SquadPlayer } from "@/features/team";
-import { canSwap, planSeat, previewSwap, roundMoney, swapBlockReason, swapCandidates } from "@/features/team";
+import type { FormationCode, MyTeam, SquadPlayer } from "@/features/team/domain/types";
+import { canSwap, planSeat, previewSwap, roundMoney, swapBlockReason, swapCandidates } from "@/features/team/domain/lineup";
 import { formatPrice } from "@/shared/lib/format";
 import { isSelectable, statusReason, type Player, type Position } from "./types";
 

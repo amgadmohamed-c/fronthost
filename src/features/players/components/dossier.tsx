@@ -38,9 +38,10 @@ export function Dossier({
   const [outId, setOutId] = useState<string | undefined>(initialOutId);
   const [choosing, setChoosing] = useState(false);
   const sign = useSignPlayer(leagueId);
-  // a replace-mode target that can't be swapped for this player (wrong line, too pricey) falls back to the app's suggestion
-  const picked = signingCheck(p, team, outId);
-  const check = picked.kind === "blocked" && outId ? signingCheck(p, team) : picked;
+  // Honour the manager's explicit replace target: never silently swap somebody else out. If the
+  // chosen player cannot go (budget/shape), show exactly why and let them pick another target.
+  const check = signingCheck(p, team, outId);
+  const explicitBlocked = check.kind === "blocked" && !!outId;
   const suggestedId = (() => {
     const auto = signingCheck(p, team);
     return auto.kind === "ok" ? auto.outgoing?.id : undefined;
@@ -101,7 +102,6 @@ export function Dossier({
       {/* who goes out + the formation that results */}
       {team && check.kind === "ok" && (check.mustSwap || check.outgoing || choosing) && (
         <SwapPicker
-          team={team}
           check={check}
           incoming={p}
           selectedId={check.outgoing?.id}
@@ -126,9 +126,16 @@ export function Dossier({
       {/* sign flow (logic unchanged) */}
       <div className="mt-auto pt-5">
         {check.kind === "blocked" ? (
-          <p id={reasonId} className="mb-3 flex items-start gap-2 bg-night-raised p-3 text-sm text-muted">
-            <Info aria-hidden className="mt-0.5 size-4 shrink-0" /> {check.reason}
-          </p>
+          <div className="mb-3 space-y-2">
+            <p id={reasonId} className="flex items-start gap-2 bg-night-raised p-3 text-sm text-muted">
+              <Info aria-hidden className="mt-0.5 size-4 shrink-0" /> {check.reason}
+            </p>
+            {explicitBlocked && (
+              <Button size="lg" variant="secondary" className="w-full" onClick={() => setOutId(undefined)}>
+                Choose another player to replace
+              </Button>
+            )}
+          </div>
         ) : confirming ? (
           <div className="mb-3 animate-rise border border-night-accent/40 bg-accent-soft p-3 text-sm text-pretty">
             Sign <strong>{p.name}</strong> for <strong className="tabular-nums">{formatPrice(p.price)}</strong>
@@ -251,14 +258,12 @@ function Trend({ value, digits, label, unit = "" }: { value: number; digits: num
  * The formation chip shows the shape you get, so swapping a defender for a midfielder reads 2-1-1 → 1-2-1.
  */
 function SwapPicker({
-  team,
   check,
   incoming,
   selectedId,
   suggestedId,
   onPick,
 }: {
-  team: MyTeam;
   check: Extract<ReturnType<typeof signingCheck>, { kind: "ok" }>;
   incoming: Player;
   selectedId: string | undefined;
