@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { applySubstitution, buildLineup, canSwap, canSubstitute, isLegalSquad, planSeat, previewSwap, substitutionBlockReason, substitutionOptions, swapBlockReason } from "../src/features/team/domain/lineup";
 import { repairPlan, sellSquadPlayers } from "../src/features/team/domain/repair";
-import { budgetFromRemaining } from "../src/features/team/domain/budget";
+import { budgetFromRemaining, resolveTeamBudget, squadValue } from "../src/features/team/domain/budget";
 import { signingCheck } from "../src/features/players/domain/signing";
 import type { Player } from "../src/features/players/domain/types";
 import type { MyTeam, Position, Slot, SquadPlayer, TeamRules } from "../src/features/team/domain/types";
@@ -219,6 +219,39 @@ test("the balance is the money actually spent, not today's squad prices", () => 
   assert.equal(check.outgoing?.id, "def");
   assert.equal(check.remainingAfter, 3);
 });
+
+test("the team's total is the budget it was seeded with, not a later league rule", () => {
+  // A 46.00 team whose league now seeds 55.00: 14.70 + 31.30 = 46.00, so nothing is missing.
+  const budget = resolveTeamBudget({ ruleBudget: 55, remaining: 14.7, seed: 46 });
+  assert.deepEqual(budget, { total: 46, spent: 31.3, remaining: 14.7 });
+
+  // After a 9.00 sale the seed and the maths hold.
+  assert.deepEqual(resolveTeamBudget({ ruleBudget: 55, remaining: 23.7, seed: 46 }), {
+    total: 46,
+    spent: 22.3,
+    remaining: 23.7,
+  });
+
+  // Without a ledger the current rule budget is the best available seed.
+  assert.deepEqual(resolveTeamBudget({ ruleBudget: 55, remaining: 31.9, seed: null }), {
+    total: 55,
+    spent: 23.1,
+    remaining: 31.9,
+  });
+
+  // A profit that leaves more cash than the seed lifts the total instead of showing negative spend.
+  assert.deepEqual(resolveTeamBudget({ ruleBudget: 55, remaining: 60, seed: 55 }), {
+    total: 60,
+    spent: 0,
+    remaining: 60,
+  });
+});
+
+test("squad value sums today's prices for starters and the bench", () => {
+  assert.equal(squadValue([{ price: 6 }, { price: 6.8 }, { price: 9.5 }, { price: 9 }]), 31.3);
+  assert.equal(squadValue([]), 0);
+});
+
 
 test("mock repository: the outgoing price is credited before the budget check", async () => {
   const leagueId = `budget-${Date.now()}-${Math.random().toString(36).slice(2)}`;

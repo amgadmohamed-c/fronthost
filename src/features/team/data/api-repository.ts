@@ -1,5 +1,5 @@
 import { ApiError, apiFetch, fromApiPosition, toApiPosition, type Dto } from "@/shared/api";
-import { budgetFromRemaining } from "../domain/budget";
+import { budgetFromRemaining, resolveTeamBudget, squadValue } from "../domain/budget";
 import { applySubstitution, buildLineup, canSwap, isLegalLineup, planSeat, roundMoney, substitutionBlockReason, swapBlockReason } from "../domain/lineup";
 import { repairPlan } from "../domain/repair";
 import { canEditTeam, FIXED_FORMATION, type FormationCode, type MyTeam, type Slot, type SquadPlayer, type TeamRules } from "../domain/types";
@@ -133,13 +133,26 @@ function toLineup(
  */
 async function sellPlayersAtApi(leagueId: string, playerIds: string[]): Promise<MyTeam> {
   const base = `/api/v1/leagues/${leagueId}`;
+  let creditedAfter: number | null = null;
   for (const playerId of playerIds) {
     const body = { idempotencyKey: crypto.randomUUID(), playerOutId: playerId } as unknown as Dto<"TransferDto">;
-    await apiFetch<Dto<"TransferResponseDto">>(`${base}/teams/me/transfers`, { method: "POST", body });
+    const transfer = await apiFetch<Dto<"TransferResponseDto">>(`${base}/teams/me/transfers`, { method: "POST", body });
+    if (typeof transfer.budgetAfterUnits === "number") creditedAfter = roundMoney(transfer.budgetAfterUnits);
+    // A sale must only ever add money. If the ledger disagrees, say so loudly: the screen would
+    // otherwise show the price gone with no refund and look like the budget lost the difference.
+    if (typeof transfer.priceOutUnits === "number" && typeof transfer.budgetDeltaUnits === "number" && Math.abs(transfer.budgetDeltaUnits - transfer.priceOutUnits) > 0.005) {
+      console.warn(`[budget] sale of ${playerId}: expected +${transfer.priceOutUnits}, server moved ${transfer.budgetDeltaUnits}`);
+    }
   }
   forgetLineup(leagueId);
   const refreshed = await loadMyTeam(leagueId);
   if (!refreshed) throw new ApiError("Your team disappeared. Refresh and try again.", 409);
+
+  // The reload is the source of truth for the squad, but its balance can lag the sale response by a
+  // moment. Never show less money than the sale just credited (that was the "missing refund" look).
+  if (creditedAfter !== null && creditedAfter > refreshed.budget.remaining + 0.005) {
+    return { ...refreshed, budget: budgetFromRemaining(refreshed.budget.total, creditedAfter) };
+  }
   return refreshed;
 }
 
@@ -163,11 +176,13 @@ async function loadMyTeam(leagueId: string): Promise<MyTeam | null> {
   }
   if (!team) return null;
 
-  const [ruleVersion, rosterPage, gameweeks, standings] = await Promise.all([
+  const [ruleVersion, rosterPage, gameweeks, standings, ledger] = await Promise.all([
     apiFetch<RuleVersionDto>(`${base}/rules`),
     apiFetch<Dto<"PlayerListResponseDto">>(`${base}/players`, { query: { limit: 100, page: 1 } }),
     apiFetch<Dto<"GameweekResponseDto">[]>(`${base}/gameweeks`),
     apiFetch<Dto<"StandingsResponseDto">>(`${base}/leaderboard`).catch(() => null),
+    // Newest-first ledger, max 200. Used only to recover the budget the team was seeded with.
+    apiFetch<Dto<"TransferResponseDto">[]>(`${base}/teams/me/transfers`).catch(() => []),
   ]);
 
   const roster = new Map(rosterPage.items.map((p) => [p.id, p]));
@@ -183,10 +198,23 @@ async function loadMyTeam(leagueId: string): Promise<MyTeam | null> {
   // a salary review does not. Deriving it from the squad's *current* prices used to disagree with the
   // server whenever a price changed after purchase, which blocked replacements the server would allow.
   // Use the server figure so `remaining + outgoing.price >= incoming.price` matches exactly.
-  const budget = budgetFromRemaining(rules.budget, team.budgetUnits);
-  const squadValue = roundMoney(team.squad.reduce((sum, s) => sum + s.priceUnits, 0));
-  if (Math.abs(squadValue - budget.spent) > 0.005) {
-    console.warn(`[budget] squad prices total ${squadValue} but ${budget.spent} has been spent; the server balance ${budget.remaining} is authoritative (a salary changed after purchase)`);
+  //
+  // The *total* is the cash the team was seeded with, not today's league rule: a league can raise its
+  // initial budget after teams exist, and those teams keep the old money. Without this, a 46.00 team
+  // read "14.70 of 55.00 used" and looked 9.00 short. The oldest transfer's `budgetBeforeUnits` is the
+  // seed; the roster is newest-first, so sort by time rather than trusting the array order.
+  const oldest = [...ledger].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0];
+  // The endpoint returns at most 200 rows: a full page may be truncated, so its oldest row is not
+  // necessarily the first transfer (and therefore not the seed).
+  const completeLedger = ledger.length < 200;
+  const seed = completeLedger && oldest && Number.isFinite(oldest.budgetBeforeUnits) ? roundMoney(oldest.budgetBeforeUnits) : null;
+  const budget = resolveTeamBudget({ ruleBudget: rules.budget, remaining: team.budgetUnits, seed });
+  const value = squadValue(team.squad.map((slot) => ({ price: slot.priceUnits })));
+  if (seed !== null && Math.abs(seed - rules.budget) > 0.005) {
+    console.info(`[budget] team seeded with ${seed} but the league now starts at ${rules.budget}; showing the team's own budget`);
+  }
+  if (Math.abs(value - budget.spent) > 0.005) {
+    console.warn(`[budget] squad prices total ${value} but ${budget.spent} has been spent; the server balance ${budget.remaining} is authoritative (a salary changed after purchase)`);
   }
 
   return {

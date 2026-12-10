@@ -5,14 +5,30 @@ import { GameweekStatusBadge } from "@/features/leagues";
 import { formatPrice, timeUntil } from "@/shared/lib/format";
 import { LoadingRegion, Skeleton, Stat } from "@/shared/ui";
 import { filledCount, squadSize, type MyTeam } from "../domain/types";
+import { squadValue } from "../domain/budget";
 import { useMyTeam } from "../hooks/use-team";
 
 export function TeamSummary({ team }: { team: MyTeam }) {
   const filled = filledCount(team);
   const freeLeft = Math.max(0, team.rules.freeTransfers - team.transfers.used);
+  // If salaries were reviewed after purchase, today's squad value differs from the cash spent. Say
+  // so instead of leaving a gap that looks like lost money.
+  const value = squadValue(team.slots.flatMap((slot) => (slot.player ? [slot.player] : [])));
+  const repriced = Math.abs(value - team.budget.spent) > 0.005;
+  const reseeded = Math.abs(team.rules.budget - team.budget.total) > 0.005;
   return (
     <dl className="panel grid grid-cols-2 gap-x-4 gap-y-5 p-4 sm:p-5 lg:grid-cols-4">
-      <Stat label="Budget remaining" value={formatPrice(team.budget.remaining)} hint={`${formatPrice(team.budget.spent)} of ${formatPrice(team.budget.total)} used`} />
+      <Stat
+        label="Budget remaining"
+        value={formatPrice(team.budget.remaining)}
+        hint={
+          <>
+            {formatPrice(team.budget.spent)} of {formatPrice(team.budget.total)} used
+            {repriced && <span className="block">Squad now worth {formatPrice(value)}</span>}
+            {reseeded && <span className="block">New teams now get {formatPrice(team.rules.budget)}</span>}
+          </>
+        }
+      />
       <Stat
         label="Squad"
         value={
