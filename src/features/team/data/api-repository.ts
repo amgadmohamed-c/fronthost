@@ -1,6 +1,7 @@
 import { ApiError, apiFetch, fromApiPosition, toApiPosition, type Dto } from "@/shared/api";
 import { budgetFromRemaining } from "../domain/budget";
 import { applySubstitution, buildLineup, canSwap, isLegalLineup, planSeat, roundMoney, substitutionBlockReason, swapBlockReason } from "../domain/lineup";
+import { repairPlan } from "../domain/repair";
 import { canEditTeam, FIXED_FORMATION, type FormationCode, type MyTeam, type Slot, type SquadPlayer, type TeamRules } from "../domain/types";
 import type { CreateTeamInput, SignPlayerInput, SubstitutePlayerInput, TeamRepository } from "./repository";
 import { rememberCaptain, readCaptain } from "./captain-cache";
@@ -124,6 +125,22 @@ function toLineup(
 
   const lineup = buildLineup(starters, subs, rules);
   return { slots: lineup.slots, rules: { ...rules, formation: lineup.formation }, usedCache };
+}
+
+/**
+ * Pure sale through the transfer endpoint: `playerOutId` with no `playerInId` is documented as
+ * "null for a pure purchase", so one request credits the price and frees the seat.
+ */
+async function sellPlayersAtApi(leagueId: string, playerIds: string[]): Promise<MyTeam> {
+  const base = `/api/v1/leagues/${leagueId}`;
+  for (const playerId of playerIds) {
+    const body = { idempotencyKey: crypto.randomUUID(), playerOutId: playerId } as unknown as Dto<"TransferDto">;
+    await apiFetch<Dto<"TransferResponseDto">>(`${base}/teams/me/transfers`, { method: "POST", body });
+  }
+  forgetLineup(leagueId);
+  const refreshed = await loadMyTeam(leagueId);
+  if (!refreshed) throw new ApiError("Your team disappeared. Refresh and try again.", 409);
+  return refreshed;
 }
 
 /** The gameweek the team is playing in: the open one, else the latest that exists. */
@@ -311,6 +328,45 @@ export const apiTeamRepository: TeamRepository = {
       console.warn(`[budget] after signing: squad says ${refreshed.budget.remaining} left, server says ${transfer.budgetAfterUnits}`);
     }
     return refreshed;
+  },
+
+  async sellPlayers(leagueId: string, playerIds: string[]): Promise<MyTeam> {
+    const current = await loadMyTeam(leagueId);
+    if (!current) throw new ApiError("You don't have a team in this league yet.", 409);
+    if (!canEditTeam(current)) throw new ApiError("The gameweek is locked. Transfers and substitutions reopen next week.", 409);
+
+    const ids = [...new Set(playerIds)];
+    if (!ids.length) return current;
+    const squadIds = new Set(current.slots.flatMap((slot) => (slot.player ? [slot.player.id] : [])));
+    if (ids.some((id) => !squadIds.has(id))) throw new ApiError("That player isn't in your squad.", 409);
+    return sellPlayersAtApi(leagueId, ids);
+  },
+
+  /**
+   * Teams deployed before the 1-2-1 rule can hold an extra defender or two bench players. Sell
+   * back whoever cannot be fielded (the API credits their price) and remember the repaired XI:
+   * the server only stores STARTER/SUBSTITUTE flags, so the fixed shape lives in the local cache.
+   */
+  async repairSquad(leagueId: string): Promise<MyTeam> {
+    let current = await loadMyTeam(leagueId);
+    if (!current) throw new ApiError("You don't have a team in this league yet.", 409);
+    if (!canEditTeam(current)) throw new ApiError("The gameweek is locked. Transfers and substitutions reopen next week.", 409);
+
+    let plan = repairPlan(current);
+    if (!plan.needed) return current;
+
+    if (plan.sell.length) {
+      current = await sellPlayersAtApi(leagueId, plan.sell.map((slot) => slot.player.id));
+      plan = repairPlan(current);
+    }
+
+    const { lineup } = plan;
+    const starters = lineup.slots.flatMap((slot) => (slot.role === "STARTER" && slot.player ? [slot.player] : []));
+    const benchIds = lineup.slots.flatMap((slot) => (slot.role === "SUB" && slot.player ? [slot.player.id] : []));
+    if (starters.length === current.rules.starters && benchIds.length <= current.rules.subs && isLegalLineup(starters, current.rules)) {
+      rememberLineup(leagueId, { teamId: current.id, starterIds: starters.map((player) => player.id), benchIds });
+    }
+    return { ...current, slots: lineup.slots, rules: { ...current.rules, formation: lineup.formation } };
   },
 
   /**

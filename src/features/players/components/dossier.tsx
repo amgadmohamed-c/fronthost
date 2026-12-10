@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, Check, Info, Minus, Shirt, TriangleAlert } from "lucide-react";
+import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, Banknote, Check, Info, Minus, Shirt, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { useSignPlayer, type MyTeam } from "@/features/team";
+import { canEditTeam, useSellPlayers, useSignPlayer, type MyTeam } from "@/features/team";
 import { cn } from "@/shared/lib/cn";
 import { formatPrice, formatSigned } from "@/shared/lib/format";
 import { lineLabel } from "@/shared/pitch";
@@ -37,7 +37,10 @@ export function Dossier({
   /** undefined = let the app suggest; a player id = the manager's own pick */
   const [outId, setOutId] = useState<string | undefined>(initialOutId);
   const [choosing, setChoosing] = useState(false);
+  const [selling, setSelling] = useState(false);
   const sign = useSignPlayer(leagueId);
+  const sell = useSellPlayers(leagueId);
+  const owned = team?.slots.find((slot) => slot.player?.id === p.id)?.player ?? null;
   // Honour the manager's explicit replace target: never silently swap somebody else out. If the
   // chosen player cannot go (budget/shape), show exactly why and let them pick another target.
   const check = signingCheck(p, team, outId);
@@ -125,7 +128,35 @@ export function Dossier({
 
       {/* sign flow (logic unchanged) */}
       <div className="mt-auto pt-5">
-        {check.kind === "blocked" ? (
+        {owned ? (
+          selling ? (
+            <div className="space-y-2">
+              <p className="border border-danger/40 bg-danger/[0.08] p-3 text-sm text-pretty">
+                Sell <strong>{p.name}</strong> for <strong className="tabular-nums">{formatPrice(owned.price)}</strong>? You&apos;ll have{" "}
+                <strong className="tabular-nums">{formatPrice((team?.budget.remaining ?? 0) + owned.price)}</strong> to spend, and the seat opens up.
+              </p>
+              <div className="flex gap-2">
+                <Button size="lg" variant="danger" className="min-w-0 flex-1" loading={sell.isPending} onClick={() => sell.mutate([p.id])}>
+                  <Check aria-hidden className="size-4" /> Confirm sale
+                </Button>
+                <Button size="lg" variant="secondary" disabled={sell.isPending} onClick={() => setSelling(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="flex items-start gap-2 bg-night-raised p-3 text-sm text-muted">
+                <Info aria-hidden className="mt-0.5 size-4 shrink-0" /> {p.name} is already in your squad. Selling them frees the seat and returns the salary.
+              </p>
+              <Button size="lg" variant="danger" className="w-full" disabled={!team || !canEditTeam(team)} onClick={() => setSelling(true)}>
+                <Banknote aria-hidden className="size-4" /> Sell for {formatPrice(owned.price)}
+              </Button>
+            </div>
+          )
+        ) : (
+          <>
+            {check.kind === "blocked" ? (
           <div className="mb-3 space-y-2">
             <p id={reasonId} className="flex items-start gap-2 bg-night-raised p-3 text-sm text-muted">
               <Info aria-hidden className="mt-0.5 size-4 shrink-0" /> {check.reason}
@@ -209,7 +240,9 @@ export function Dossier({
               </Button>
             </>
           )}
-        </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

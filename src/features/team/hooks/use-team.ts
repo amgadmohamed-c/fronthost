@@ -62,6 +62,40 @@ export function useSignPlayer(leagueId: string) {
 }
 
 /**
+ * Sell squad members at their current price. Unlike a transfer, nobody comes in: the seat is
+ * emptied and the money is credited, so the manager can buy the position they actually need.
+ */
+export function useSellPlayers(leagueId: string, onSold?: (playerIds: string[]) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (playerIds: string[]) => teamRepository.sellPlayers(leagueId, playerIds),
+    onSuccess: (team, playerIds) => {
+      qc.setQueryData(teamKeys.mine(leagueId), team);
+      toast.success(playerIds.length === 1 ? "Player sold" : `${playerIds.length} players sold`, {
+        description: `You have ${formatPrice(team.budget.remaining)} to spend.`,
+      });
+      onSold?.(playerIds);
+    },
+    onError: (err) => toast.error("Sale not completed", { description: err instanceof Error ? err.message : "Try again." }),
+  });
+}
+
+/** Put an illegally-shaped squad back into 1-2-1, refunding anyone who can't be fielded. */
+export function useRepairSquad(leagueId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => teamRepository.repairSquad(leagueId),
+    onSuccess: (team) => {
+      qc.setQueryData(teamKeys.mine(leagueId), team);
+      toast.success("Squad fixed", {
+        description: `Your ${team.rules.formation} shape is back. You have ${formatPrice(team.budget.remaining)} to spend.`,
+      });
+    },
+    onError: (err) => toast.error("Squad not fixed", { description: err instanceof Error ? err.message : "Try again." }),
+  });
+}
+
+/**
  * Bench ↔ XI substitution. The repository validates the resulting formation (cross-position is
  * fine; an illegal XI is rejected), returns the rebuilt lineup, and the query cache is updated in
  * place so the pitch and list redraw without a refetch or page reload.

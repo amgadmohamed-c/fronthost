@@ -1,5 +1,5 @@
 export type { FormationCode, MyTeam, SignablePlayer, Slot, SlotRole, SquadPlayer, TeamRules } from "./domain/types";
-export { SQUAD_RULES, squadSize } from "./domain/types";
+export { SQUAD_RULES, squadSize, canEditTeam } from "./domain/types";
 export {
   applySubstitution,
   buildLineup,
@@ -25,7 +25,9 @@ export {
   swapCandidates,
 } from "./domain/lineup";
 export type { FormationShape, LineLimit, LineLimits, Lineup, SeatPlan, SubstitutionOption, SwapPreview } from "./domain/lineup";
-export { useMyTeam, useCreateTeam, useSetCaptain, useSignPlayer, useSubstitutePlayer } from "./hooks/use-team";
+export { repairPlan, sellSquadPlayers, shapeCaps } from "./domain/repair";
+export type { FilledSlot, SquadRepair, SquadSale } from "./domain/repair";
+export { useMyTeam, useCreateTeam, useSetCaptain, useSignPlayer, useSellPlayers, useRepairSquad, useSubstitutePlayer } from "./hooks/use-team";
 export { MyTeamView } from "./components/my-team-view";
 export { TeamSnapshot } from "./components/team-snapshot";
 export { LivePitch } from "./components/live-pitch";

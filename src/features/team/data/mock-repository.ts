@@ -1,5 +1,6 @@
 import { mockCall, MockError } from "@/shared/lib/mock";
 import { applySubstitution, buildLineup, canSwap, planSeat, roundMoney, substitutionBlockReason, swapBlockReason } from "../domain/lineup";
+import { repairPlan, sellSquadPlayers } from "../domain/repair";
 import { canEditTeam, type MyTeam, type Slot, type SquadPlayer } from "../domain/types";
 import type { CreateTeamInput, SubstitutePlayerInput, TeamRepository } from "./repository";
 import { myTeamFixture } from "./fixtures";
@@ -111,6 +112,54 @@ export const mockTeamRepository: TeamRepository = {
           rules: { ...team.rules, formation: lineup.formation },
           captainId: team.captainId === outgoing?.player?.id ? null : team.captainId,
           budget: { total: team.budget.total, spent: roundMoney(team.budget.total - remaining), remaining },
+        };
+        store.set(leagueId, next);
+        return next;
+      },
+      { honorEmpty: false },
+    ),
+
+  sellPlayers: (leagueId, playerIds) =>
+    mockCall(
+      () => {
+        const team = forLeague(leagueId);
+        assertEditable(team);
+        const ids = [...new Set(playerIds)];
+        if (!ids.length) return team;
+        if (ids.some((id) => !filledSlot(team, id)?.player)) throw new MockError("That player isn't in your squad.");
+
+        const sale = sellSquadPlayers(team, ids);
+        const next: MyTeam = {
+          ...team,
+          slots: sale.lineup.slots,
+          rules: { ...team.rules, formation: sale.lineup.formation },
+          captainId: team.captainId && ids.includes(team.captainId) ? null : team.captainId,
+          budget: sale.budget,
+        };
+        store.set(leagueId, next);
+        return next;
+      },
+      { honorEmpty: false },
+    ),
+
+  repairSquad: (leagueId) =>
+    mockCall(
+      () => {
+        const team = forLeague(leagueId);
+        assertEditable(team);
+        const plan = repairPlan(team);
+        if (!plan.needed) return team;
+
+        const ids = plan.sell.map((slot) => slot.player.id);
+        const sale = ids.length ? sellSquadPlayers(team, ids) : null;
+        // Always seat the repaired XI: selling one spare can still promote a bench player, and a
+        // pure sale would keep them on the bench.
+        const next: MyTeam = {
+          ...team,
+          slots: plan.lineup.slots,
+          rules: { ...team.rules, formation: plan.lineup.formation },
+          captainId: team.captainId && ids.includes(team.captainId) ? null : team.captainId,
+          budget: sale?.budget ?? team.budget,
         };
         store.set(leagueId, next);
         return next;

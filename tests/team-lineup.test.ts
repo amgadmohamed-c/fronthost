@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { applySubstitution, buildLineup, canSwap, canSubstitute, isLegalSquad, planSeat, previewSwap, substitutionBlockReason, substitutionOptions, swapBlockReason } from "../src/features/team/domain/lineup";
+import { repairPlan, sellSquadPlayers } from "../src/features/team/domain/repair";
 import { budgetFromRemaining } from "../src/features/team/domain/budget";
 import { signingCheck } from "../src/features/players/domain/signing";
 import type { Player } from "../src/features/players/domain/types";
@@ -247,6 +248,120 @@ test("mock repository: the outgoing price is credited before the budget check", 
 });
 
 /* ------------------------------------------------------------------------------------------------
+ * Selling players and repairing a squad deployed with the wrong shape.
+ * ---------------------------------------------------------------------------------------------- */
+
+test("selling a player refunds their price and opens the seat", () => {
+  const t = squad("GK");
+  t.budget = { total: 55, spent: 50, remaining: 5 };
+
+  const sale = sellSquadPlayers(t, ["def"]);
+  assert.equal(sale.refund, 5);
+  assert.equal(sale.budget.remaining, 10);
+  assert.equal(sale.budget.spent, 45);
+  assert.equal(sale.lineup.formation, "1-2-1");
+  assert.ok(!sale.lineup.slots.some((s) => s.player?.id === "def"));
+  assert.ok(sale.lineup.slots.some((s) => s.role === "STARTER" && s.position === "DEF" && !s.player), "the defender seat is open to fill");
+  assert.equal(sale.lineup.slots.filter((s) => s.player).length, 5);
+});
+
+test("selling an unknown player throws instead of half-applying", () => {
+  const t = squad();
+  assert.throws(() => sellSquadPlayers(t, ["def", "ghost"]), /isn't in your squad/);
+  assert.equal(t.slots.filter((s) => s.player).length, 6, "nothing was removed");
+});
+
+test("repair sells players who can't be fielded and refunds them", () => {
+  // Seven players for a six-seat squad: one has to go. Two defenders in the XI plus a keeper sub
+  // means the spare defender is the odd one out.
+  const illegal = team(
+    [
+      player("gk", "GK", 4),
+      player("def1", "DEF", 4),
+      player("def2", "DEF", 6),
+      player("mid1", "MID", 3),
+      player("mid2", "MID", 3),
+      player("att", "ATT", 5),
+    ],
+    [player("sub", "GK", 2)],
+  );
+  assert.equal(illegal.slots.filter((s) => s.role === "SUB").length, 2);
+
+  const plan = repairPlan(illegal);
+  assert.equal(plan.needed, true);
+  assert.equal(plan.sell.length, 1);
+  assert.equal(plan.sell[0]?.player.id, "sub");
+  assert.equal(plan.refund, 2);
+  assert.equal(plan.lineup.formation, "1-2-1");
+  assert.equal(plan.lineup.slots.filter((s) => s.role === "SUB").length, 1);
+  assert.equal(plan.lineup.slots.find((s) => s.player?.id === "def1")?.role, "SUB");
+  assert.equal(plan.lineup.slots.filter((s) => s.role === "STARTER" && s.player).length, 5);
+});
+
+test("repair fills a hole from the bench before selling anyone", () => {
+  // Six players, but the XI lists two defenders and only one midfielder while a midfielder sits
+  // on the bench. The legal 1-2-1 seats all six, so nobody should be sold.
+  const illegal = team(
+    [player("gk", "GK"), player("def1", "DEF"), player("def2", "DEF"), player("mid", "MID"), player("att", "ATT")],
+    [player("bench-mid", "MID")],
+  );
+  assert.equal(illegal.slots.filter((s) => s.role === "SUB").length, 2);
+
+  const plan = repairPlan(illegal);
+  assert.equal(plan.needed, true);
+  assert.equal(plan.sell.length, 0);
+  assert.equal(plan.refund, 0);
+  assert.equal(plan.lineup.formation, "1-2-1");
+  assert.equal(plan.lineup.slots.filter((s) => s.role === "STARTER" && s.player).length, 5);
+  assert.equal(plan.lineup.slots.find((s) => s.player?.id === "bench-mid")?.role, "STARTER");
+});
+
+test("repair promotes a bench player while selling the spare", () => {
+  // Seven players: the XI lists two defenders and the bench has a midfielder plus a third
+  // defender. The repair starts the bench midfielder and sells the weakest defender.
+  const illegal = team(
+    [player("gk", "GK"), player("def1", "DEF", 5), player("def2", "DEF", 4), player("mid1", "MID"), player("att", "ATT")],
+    [player("mid2", "MID"), player("def3", "DEF", 2)],
+  );
+
+  const plan = repairPlan(illegal);
+  assert.equal(plan.needed, true);
+  assert.deepEqual(plan.sell.map((slot) => slot.player.id), ["def3"]);
+  assert.equal(plan.refund, 2);
+  assert.equal(plan.lineup.slots.find((s) => s.player?.id === "mid2")?.role, "STARTER");
+  assert.equal(plan.lineup.slots.find((s) => s.player?.id === "def2")?.role, "SUB");
+  assert.equal(plan.lineup.slots.filter((s) => s.role === "STARTER" && s.player).length, 5);
+});
+
+test("a legal squad needs no repair", () => {
+  const plan = repairPlan(squad("DEF"));
+  assert.equal(plan.needed, false);
+  assert.equal(plan.sell.length, 0);
+  assert.equal(plan.refund, 0);
+});
+
+test("repair re-seats an illegal sheet without selling when everyone fits", () => {
+  // Hand-built sheet: an extra defender listed as a starter, in a squad small enough for one sub.
+  const illegal: MyTeam = {
+    ...team([], []),
+    slots: [
+      { id: "s1", role: "STARTER", position: "GK", player: player("gk", "GK") },
+      { id: "s2", role: "STARTER", position: "DEF", player: player("def1", "DEF") },
+      { id: "s3", role: "STARTER", position: "DEF", player: player("def2", "DEF") },
+      { id: "s4", role: "STARTER", position: "MID", player: player("mid", "MID") },
+      { id: "s5", role: "STARTER", position: "ATT", player: player("att", "ATT") },
+    ],
+  };
+
+  const plan = repairPlan(illegal);
+  assert.equal(plan.needed, true);
+  assert.equal(plan.sell.length, 0);
+  assert.equal(plan.refund, 0);
+  assert.equal(plan.lineup.slots.find((s) => s.player?.id === "def2")?.role, "SUB");
+  assert.equal(plan.lineup.slots.filter((s) => s.role === "SUB").length, 1);
+});
+
+/* ------------------------------------------------------------------------------------------------
  * Repository integration: persistence, atomic rejection and budget/team-limit rules.
  * ---------------------------------------------------------------------------------------------- */
 
@@ -330,6 +445,36 @@ test("mock repository: transfers and substitutions persist and stay atomic", asy
   const stillThere = await repo.getMyTeam(leagueId);
   assert.equal(stillThere?.slots.find((s) => s.player?.id === "r-def1")?.role, "STARTER");
   assert.equal(stillThere?.slots.find((s) => s.player?.id === "r-gk")?.role, "SUB");
+});
+
+test("mock repository: selling refunds the price, frees the seat and clears the captain", async () => {
+  const leagueId = `sell-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  await repo.createTeam(leagueId, { name: "Sell XI" });
+  for (const [id, position] of [
+    ["s-gk", "GK"],
+    ["s-def", "DEF"],
+    ["s-mid1", "MID"],
+    ["s-mid2", "MID"],
+    ["s-att", "ATT"],
+    ["s-sub", "MID"],
+  ] as [string, Position][])
+    await sign(leagueId, id, position, 1);
+  await repo.setCaptain(leagueId, "s-def");
+
+  const before = await repo.getMyTeam(leagueId);
+  assert.ok(before);
+  assert.equal(before.budget.remaining, 49);
+
+  const after = await repo.sellPlayers(leagueId, ["s-def"]);
+  assert.equal(after.budget.remaining, 50);
+  assert.equal(after.captainId, null);
+  assert.ok(!after.slots.some((s) => s.player?.id === "s-def"));
+  assert.ok(after.slots.some((s) => s.role === "STARTER" && s.position === "DEF" && !s.player));
+
+  // An unknown id rejects the sale and leaves the stored squad untouched.
+  await assert.rejects(() => repo.sellPlayers(leagueId, ["ghost"]), /isn't in your squad/);
+  const persisted = await repo.getMyTeam(leagueId);
+  assert.equal(persisted?.budget.remaining, 50);
 });
 
 test("the shipped fixture is a legal 1-2-1 squad", () => {

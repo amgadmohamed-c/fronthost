@@ -1,13 +1,14 @@
 "use client";
 
-import { Armchair, ArrowLeftRight, Check, Crown, Lock, MousePointerClick, Search } from "lucide-react";
+import { Armchair, ArrowLeftRight, Banknote, Check, Crown, Lock, MousePointerClick, Search } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { formatPrice } from "@/shared/lib/format";
 import { lineLabel } from "@/shared/pitch";
 import { Avatar, Badge, Button, buttonStyles } from "@/shared/ui";
-import { substitutionOptions } from "../domain/lineup";
+import { roundMoney, substitutionOptions } from "../domain/lineup";
 import { canEditTeam, type MyTeam, type Slot } from "../domain/types";
-import { useSubstitutePlayer } from "../hooks/use-team";
+import { useSellPlayers, useSubstitutePlayer } from "../hooks/use-team";
 
 export function SlotPanel({
   team,
@@ -16,6 +17,7 @@ export function SlotPanel({
   onSetCaptain,
   captainPending,
   onSubstituted,
+  onSold,
 }: {
   team: MyTeam;
   slot: Slot | null;
@@ -24,6 +26,8 @@ export function SlotPanel({
   captainPending: boolean;
   /** select the slot the incoming bench player lands in, so the panel follows the swap */
   onSubstituted?: (slotId: string) => void;
+  /** the selected player was sold: clear the selection */
+  onSold?: () => void;
 }) {
   const editable = canEditTeam(team);
   const captain = team.slots.find((s) => s.player?.id === team.captainId)?.player;
@@ -68,6 +72,7 @@ export function SlotPanel({
           onSetCaptain={onSetCaptain}
           captainPending={captainPending}
           onSubstituted={onSubstituted}
+          onSold={onSold}
         />
       )}
     </aside>
@@ -82,6 +87,7 @@ function PlayerPanel({
   onSetCaptain,
   captainPending,
   onSubstituted,
+  onSold,
 }: {
   team: MyTeam;
   slot: Slot & { player: NonNullable<Slot["player"]> };
@@ -90,10 +96,13 @@ function PlayerPanel({
   onSetCaptain: (playerId: string) => void;
   captainPending: boolean;
   onSubstituted?: (slotId: string) => void;
+  onSold?: () => void;
 }) {
   const p = slot.player;
   const isCaptain = p.id === team.captainId;
   const sub = slot.role === "SUB";
+  const [selling, setSelling] = useState(false);
+  const sell = useSellPlayers(leagueId, () => onSold?.());
   const substitute = useSubstitutePlayer(leagueId, (next, input) => {
     const nextSlot = next.slots.find((s) => s.player?.id === input.benchPlayerId);
     if (nextSlot) onSubstituted?.(nextSlot.id);
@@ -196,6 +205,28 @@ function PlayerPanel({
         >
           <Search aria-hidden className="size-4" /> Find a replacement
         </Link>
+
+        {/* Sell outright: no player comes in, the slot opens and the price is credited. */}
+        {selling ? (
+          <div className="rounded-panel border border-danger/30 bg-danger/[0.06] p-3">
+            <p className="text-sm text-pretty">
+              Sell <strong>{p.name}</strong> for <strong className="tabular-nums">{formatPrice(p.price)}</strong>? You&apos;ll have{" "}
+              <strong className="tabular-nums">{formatPrice(roundMoney(team.budget.remaining + p.price))}</strong> to spend, and their spot opens up.
+            </p>
+            <div className="mt-2 flex gap-2">
+              <Button variant="danger" size="sm" className="flex-1" loading={sell.isPending} onClick={() => sell.mutate([p.id])}>
+                Confirm sale
+              </Button>
+              <Button variant="ghost" size="sm" disabled={sell.isPending} onClick={() => setSelling(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="danger" size="lg" disabled={!editable} onClick={() => setSelling(true)}>
+            <Banknote aria-hidden className="size-4" /> Sell player
+          </Button>
+        )}
         {!editable && (
           <p className="mt-1 flex items-center gap-1.5 text-[0.8125rem] text-amber-ink">
             <Lock aria-hidden className="size-3.5" /> Gameweek locked — changes reopen next week.

@@ -30,6 +30,13 @@ export interface TeamRepository {
   setCaptain(leagueId: string, playerId: string): Promise<MyTeam>;
   /** transfer window action: the repository seats the player and returns the refreshed team */
   signPlayer(leagueId: string, input: SignPlayerInput): Promise<MyTeam>;
+  /** sell squad players at their current price; the money is credited straight back */
+  sellPlayers(leagueId: string, playerIds: string[]): Promise<MyTeam>;
+  /**
+   * Put the squad back into the league's fixed shape: re-seat the legal XI and sell back anyone
+   * who can't be fielded (e.g. a team deployed before the 1-2-1 rule), refunding their price.
+   */
+  repairSquad(leagueId: string): Promise<MyTeam>;
   /** swap one starter with one bench player, keeping the squad and recalculating the formation */
   substitutePlayer(leagueId: string, input: SubstitutePlayerInput): Promise<MyTeam>;
 }

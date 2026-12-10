@@ -1,11 +1,14 @@
 "use client";
 
-import { LayoutGrid, List, Shirt } from "lucide-react";
+import { LayoutGrid, List, Shirt, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useLeague } from "@/features/leagues";
+import { formatPrice } from "@/shared/lib/format";
 import { buttonStyles, Button, Card, CardHeader, EmptyState, ErrorState, LoadingRegion, PageHeader, Skeleton, Tabs, TextField, tabPanelProps } from "@/shared/ui";
-import { useCreateTeam, useMyTeam, useSetCaptain } from "../hooks/use-team";
+import { repairPlan } from "../domain/repair";
+import { canEditTeam, type MyTeam } from "../domain/types";
+import { useCreateTeam, useMyTeam, useRepairSquad, useSetCaptain } from "../hooks/use-team";
 import { SlotPanel } from "./slot-panel";
 import { SquadList } from "./squad-list";
 import { TeamPitch } from "./team-pitch";
@@ -52,6 +55,7 @@ export function MyTeamView({ leagueId }: { leagueId: string }) {
         }
       />
       <TeamSummary team={team} />
+      <RepairSquadCard team={team} leagueId={leagueId} onFixed={() => setSelectedSlotId(null)} />
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <div {...tabPanelProps("team-view", view)} className="min-w-0 rounded-[22px] focus-visible:outline-offset-4">
           {view === "pitch" ? (
@@ -68,10 +72,78 @@ export function MyTeamView({ leagueId }: { leagueId: string }) {
             onSetCaptain={(id) => setCaptain.mutate(id)}
             captainPending={setCaptain.isPending}
             onSubstituted={setSelectedSlotId}
+            onSold={() => setSelectedSlotId(null)}
           />
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * Teams deployed before the fixed 1-2-1 rule can carry a second defender in the XI or two players
+ * on a one-seat bench. This card offers the one-click repair: keep the best legal XI plus the sub,
+ * sell everyone who can't be fielded and credit their price back.
+ */
+function RepairSquadCard({ team, leagueId, onFixed }: { team: MyTeam; leagueId: string; onFixed?: () => void }) {
+  const plan = repairPlan(team);
+  const repair = useRepairSquad(leagueId);
+  const [confirming, setConfirming] = useState(false);
+  if (!plan.needed) return null;
+
+  const editable = canEditTeam(team);
+  const shape = team.rules.formations[0] ?? "the league shape";
+  const names = plan.sell.map((slot) => slot.player.name);
+  const sold = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+
+  return (
+    <section aria-labelledby="repair-title" className="mt-6 rounded-panel border border-amber-ink/30 bg-amber-soft p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-ink" />
+        <div className="min-w-0 flex-1">
+          <h2 id="repair-title" className="font-semibold text-balance">
+            Your squad doesn&apos;t fit {shape}
+          </h2>
+          <p className="mt-1 text-sm text-pretty text-muted">
+            {plan.sell.length ? (
+              <>
+                Selling <strong className="text-fg">{sold}</strong> returns <strong className="text-fg tabular-nums">{formatPrice(plan.refund)}</strong>. That leaves a legal {shape}: one
+                keeper, one defender, two midfielders, one attacker and one sub — with the money available to fill any gap.
+              </>
+            ) : (
+              <>The bench has more players than {shape} allows. Rebalancing moves the spare player to the single sub seat.</>
+            )}
+          </p>
+          {confirming ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="danger"
+                loading={repair.isPending}
+                onClick={() =>
+                  repair.mutate(undefined, {
+                    onSuccess: () => {
+                      setConfirming(false);
+                      onFixed?.();
+                    },
+                  })
+                }
+              >
+                {plan.sell.length ? `Confirm — sell ${plan.sell.length === 1 ? "player" : `${plan.sell.length} players`}` : "Rebalance my squad"}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={repair.isPending} onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <Button size="sm" className="mt-3" disabled={!editable} onClick={() => setConfirming(true)}>
+              Fix squad
+            </Button>
+          )}
+          {!editable && <p className="mt-2 text-[0.8125rem] text-amber-ink">The gameweek is locked — repairs reopen next week.</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 
