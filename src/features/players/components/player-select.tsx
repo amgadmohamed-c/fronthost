@@ -74,7 +74,6 @@ function LensRoster({ leagueId, lens, initial }: { leagueId: string; lens: Lens;
   const router = useRouter();
   const pathname = usePathname();
   const isLg = useIsLg();
-  const plural = lensPlural(lens);
 
   const [search, setSearch] = useState(initial.q);
   const [searchOpen, setSearchOpen] = useState(!!initial.q);
@@ -87,14 +86,18 @@ function LensRoster({ leagueId, lens, initial }: { leagueId: string; lens: Lens;
   const [signs, setSigns] = useState(0);
   const [drawerId, setDrawerId] = useState<string | null>(null);
   const q = useDebouncedValue(search, 250);
-
-  const { data, isPending, isError, isFetching, refetch } = usePlayers(leagueId, { q, position: lens, sort, page: 1, limit: LIMIT });
   const { data: team } = useMyTeam(leagueId);
-  const items = data?.items ?? [];
 
-  // replace mode: ?out=<squad player id> = "I'm looking for a replacement for this player"
+  // replace mode: ?out=<squad player id> = "I'm looking for a replacement for this player".
+  // A starter is replaced like for like, so the list is pinned to their line; the sub can be anyone.
   const outSlot = team?.slots.find((s) => s.player && s.player.id === initial.out) ?? null;
   const outPlayer = outSlot?.player ?? null;
+  const replaceLens = outSlot?.role === "STARTER" && outPlayer ? outPlayer.position : null;
+  const activeLens = replaceLens ?? lens;
+  const plural = lensPlural(activeLens);
+
+  const { data, isPending, isError, isFetching, refetch } = usePlayers(leagueId, { q, position: activeLens, sort, page: 1, limit: LIMIT });
+  const items = data?.items ?? [];
   const cap = outPlayer && team ? team.budget.remaining + outPlayer.price : undefined;
   const ownedIds = new Set<string>(team?.slots.flatMap((s) => (s.player ? [s.player.id] : [])) ?? []);
 
@@ -103,14 +106,14 @@ function LensRoster({ leagueId, lens, initial }: { leagueId: string; lens: Lens;
 
   // filters + featured player live in the URL so the screen survives navigation and can be shared
   useEffect(() => {
-    const next = new URLSearchParams({ position: lens });
+    const next = new URLSearchParams({ position: activeLens });
     if (q) next.set("q", q);
     if (sort !== "ppg") next.set("sort", sort);
     if (selectedId) next.set("p", selectedId);
     if (view !== "list") next.set("view", view);
     if (initial.out) next.set("out", initial.out);
     router.replace(`${pathname}?${next}`, { scroll: false });
-  }, [lens, q, sort, selectedId, view, initial.out, pathname, router]);
+  }, [activeLens, q, sort, selectedId, view, initial.out, pathname, router]);
 
   const select = (i: number) => {
     const target = items[i];
@@ -134,7 +137,13 @@ function LensRoster({ leagueId, lens, initial }: { leagueId: string; lens: Lens;
     router.replace(`${pathname}?${p}`, { scroll: false });
   };
   const lensOptions = LENS_ORDER.map((l) => {
-    const reason = l !== "ALL" && outSlot?.player && team ? swapBlockReason(team, { ...outSlot, player: outSlot.player }, l) : null;
+    const reason = replaceLens
+      ? l === replaceLens
+        ? null
+        : "Same line only"
+      : l !== "ALL" && outSlot?.player && team
+        ? swapBlockReason(team, { ...outSlot, player: outSlot.player }, l)
+        : null;
     return { value: l, label: l === "ALL" ? "All" : l, disabled: !!reason, hint: reason ?? undefined };
   });
 
@@ -213,17 +222,19 @@ function LensRoster({ leagueId, lens, initial }: { leagueId: string; lens: Lens;
         {/* line switcher, view toggle + replace banner: change line in one tap, no trip back to the board */}
         <div className="night-theme flex flex-col gap-3 px-4 pt-3 pb-3 sm:px-6">
           <div className="flex flex-wrap items-center gap-2">
-            <Segmented label="Line" value={lens} options={lensOptions} onChange={goLens} />
+            <Segmented label="Line" value={activeLens} options={lensOptions} onChange={goLens} />
             <Segmented label="View" value={view} options={VIEWS} onChange={setView} className="sm:ml-auto" />
           </div>
           {outPlayer && team && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-night-accent/40 bg-accent-soft px-3 py-2 text-sm">
               <ArrowLeftRight aria-hidden className="size-4 shrink-0 text-night-accent" />
               <span className="min-w-0 text-pretty">
-                Replacing <strong>{outPlayer.name}</strong> ({outPlayer.position} · {formatPrice(outPlayer.price)}). Spend up to <strong className="tabular-nums">{formatPrice(cap!)}</strong>. Pick any line that
-                keeps a keeper and one player in every line; the formation adjusts itself.
+                Replacing <strong>{outPlayer.name}</strong> ({outPlayer.position} · {formatPrice(outPlayer.price)}). Spend up to <strong className="tabular-nums">{formatPrice(cap!)}</strong>.{" "}
+                {replaceLens
+                  ? `Pick another ${outPlayer.position}; your ${team.rules.formation} shape keeps every starter in their own line.`
+                  : "Your substitute can be any position."}
               </span>
-              <Link href={`${pathname}?position=${lens}${sort !== "ppg" ? `&sort=${sort}` : ""}`} className="ml-auto font-semibold text-night-accent hover:underline">
+              <Link href={`${pathname}?position=${activeLens}${sort !== "ppg" ? `&sort=${sort}` : ""}`} className="ml-auto font-semibold text-night-accent hover:underline">
                 Stop replacing
               </Link>
             </div>
@@ -275,7 +286,7 @@ function LensRoster({ leagueId, lens, initial }: { leagueId: string; lens: Lens;
             ) : (
               <>
                 <div className="night-theme px-1 pb-6 sm:px-3 lg:max-h-[46rem] lg:overflow-y-auto lg:pl-4">
-                  <PlayerList items={items} selectedId={player.id} ownedIds={ownedIds} cap={cap} showPosition={lens === "ALL"} onSelect={pick} />
+                  <PlayerList items={items} selectedId={player.id} ownedIds={ownedIds} cap={cap} showPosition={activeLens === "ALL"} onSelect={pick} />
                 </div>
                 {isLg && <div className="night-theme border-l border-night-line py-6 pr-8 pl-7">{dossier}</div>}
               </>

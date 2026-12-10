@@ -109,9 +109,8 @@ const codeFromCounts = (counts: LineCounts): FormationCode => `${counts.DEF}-${c
  * The shape a squad currently is, or is building toward.
  *
  * Selected players keep their real line. Empty seats are projected into the lines that
- * keep the shape legal, following the league's own formation list. With 5 starters + 1 GK
- * that means one line doubles up (2-1-1, 1-2-1 or 1-1-2) — the shape follows whoever you
- * sign instead of being fixed up front.
+ * keep the shape legal, following the league's own formation list. The league publishes one
+ * shape (1-2-1, plus a position-free sub), so the projection always fills that shape.
  */
 export function resolveFormation(starters: readonly { position: Position }[], rules: ShapeRules): FormationShape {
   const counts = countByLine(starters);
@@ -285,6 +284,20 @@ type FilledSlot = Slot & { player: SquadPlayer };
 
 const WITHOUT: Record<Position, string> = { GK: "a goalkeeper", DEF: "a defender", MID: "a midfielder", ATT: "an attacker" };
 
+/** The player's line in a squad slot (starters always have one; subs carry their real line). */
+const slotLine = (slot: FilledSlot): Position => slot.position ?? slot.player.position;
+
+/**
+ * A starter seat can only be filled by a player from the same line: a defender replaces a
+ * defender, a midfielder a midfielder. The substitute seat is position-free, so its player can
+ * be replaced by any position. Null means the role/line rule allows the swap.
+ */
+function sameSeatIssue(slot: FilledSlot, incoming: Position): string | null {
+  if (slot.role !== "STARTER" || slotLine(slot) === incoming) return null;
+  const line = slotLine(slot);
+  return `${WITHOUT[line]} can only be replaced by another ${lineLabel[line].toLowerCase()}`;
+}
+
 const codeOf = (counts: LineCounts): FormationCode => codeFromCounts(counts);
 
 /** Explain why a set of starters is not a legal XI. Null means it is valid. */
@@ -313,6 +326,22 @@ export function lineupIssue(starters: readonly { position: Position }[], rules: 
 export function isLegalLineup(starters: readonly { position: Position }[], rules: ShapeRules): boolean {
   if (lineupIssue(starters, rules)) return false;
   return true;
+}
+
+/**
+ * A half-built XI still projects into the fixed shape as long as no line has outgrown its seats.
+ * This lets a manager replace somebody before the five is complete instead of being blocked by
+ * "you need one more starter".
+ */
+function partialLineupFits(starters: readonly { position: Position }[], rules: ShapeRules): boolean {
+  const limits = lineLimits(rules);
+  const outfield = Math.max(0, rules.starters - rules.goalkeepers);
+  const counts = countByLine(starters);
+  return (
+    counts.GK <= limits.GK.max &&
+    starters.filter((player) => player.position !== "GK").length <= outfield &&
+    OUTFIELD_LINES.every((line) => counts[line] <= limits[line].max)
+  );
 }
 
 /** Can these players form a legal XI (right keepers, one in every outfield line) plus a bench that fits? */
@@ -375,20 +404,24 @@ const finalRole = (lineup: Lineup, playerId: string): SlotRole | null =>
 
 /**
  * Would selling `slot` and signing a player of line `incoming` leave a legal squad, with the
- * incoming player actually taking the outgoing player's place (starter stays a starter, sub
- * stays a sub)? This is the single rule behind every transfer in the app. A transfer may cross
- * positions freely — the formation adapts — but it may never create an illegal XI.
+ * incoming player actually taking the outgoing player's place (starter stays a starter in the
+ * same line, sub stays a sub)? This is the single rule behind every transfer in the app. The
+ * shape is fixed, so a starter can never be swapped across lines.
  */
 export function canSwap(team: Pick<MyTeam, "slots" | "rules">, slot: FilledSlot, incoming: Position): boolean {
+  if (sameSeatIssue(slot, incoming)) return false;
   const incomingPlayer = placeholderPlayer("__incoming__", incoming);
   const { starters, subs } = roleLineup(team, slot, incomingPlayer, slot.role);
-  if (!isLegalLineup(starters, team.rules) || subs.length > team.rules.subs) return false;
+  const fits = starters.length >= team.rules.starters ? isLegalLineup(starters, team.rules) : partialLineupFits(starters, team.rules);
+  if (!fits || subs.length > team.rules.subs) return false;
   const lineup = swapLineup(team, slot, incomingPlayer, slot.role);
   return finalRole(lineup, incomingPlayer.id) === slot.role;
 }
 
 /** Why a swap is not allowed, in words a manager understands ("you'd have no defender left"). */
 export function swapBlockReason(team: Pick<MyTeam, "slots" | "rules">, slot: FilledSlot, incoming: Position): string | null {
+  const seatIssue = sameSeatIssue(slot, incoming);
+  if (seatIssue) return seatIssue;
   if (canSwap(team, slot, incoming)) return null;
   const incomingPlayer = placeholderPlayer("__incoming__", incoming);
   const { starters, subs } = roleLineup(team, slot, incomingPlayer, slot.role);
@@ -402,9 +435,9 @@ export function swapBlockReason(team: Pick<MyTeam, "slots" | "rules">, slot: Fil
 }
 
 /**
- * Who can make room for `incoming` in a full squad: anyone whose exit still leaves a legal squad
- * (so the formation simply adjusts, e.g. sell a defender, buy a midfielder -> 1-2-1). Same line
- * first (like for like), then the lines with the most players, starters before the bench, cheapest first.
+ * Who can make room for `incoming` in a full squad: the starter in the same line (like for like)
+ * or the position-free bench substitute. The formation is fixed, so nothing else can leave without
+ * breaking the shape. Same line first, then the bench, cheapest first.
  */
 export function swapCandidates(team: Pick<MyTeam, "slots" | "rules">, incoming: Position): FilledSlot[] {
   const filled = team.slots.filter((slot): slot is FilledSlot => !!slot.player);
@@ -430,7 +463,7 @@ export interface SwapPreview {
 /**
  * What the squad looks like after `incoming` joins and `outId` leaves (null = nobody leaves).
  * Mirrors what the repositories do on signing, so the formation shown before you confirm is the
- * formation you get: sell a defender, buy a midfielder -> 2-1-1 turns into 1-2-1 on its own.
+ * formation you get: the fixed 1-2-1 with a position-free sub.
  */
 export function previewSwap(team: Pick<MyTeam, "slots" | "rules">, incoming: SquadPlayer, outId: string | null): SwapPreview {
   const out = outId ? team.slots.find((slot): slot is FilledSlot => slot.player?.id === outId) ?? null : null;

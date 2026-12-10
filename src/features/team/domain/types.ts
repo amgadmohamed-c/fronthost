@@ -3,8 +3,14 @@ import type { Line } from "@/shared/pitch";
 
 export type Position = Line;
 
-/** Outfield shape as DEF-MID-ATT, e.g. "2-1-1". */
+/** Outfield shape as DEF-MID-ATT, e.g. "1-2-1". */
 export type FormationCode = `${number}-${number}-${number}`;
+
+/**
+ * The league's one legal outfield shape: 1 defender, 2 midfielders, 1 attacker (plus 1 GK).
+ * The substitute is position-free, so the squad is always 1 GK · 1 DEF · 2 MID · 1 ATT + 1 sub.
+ */
+export const FIXED_FORMATION: FormationCode = "1-2-1";
 
 /**
  * League squad rules (five-a-side + 1 sub). The single source for the mock; a league-rules API
@@ -15,8 +21,8 @@ export const SQUAD_RULES = {
   subs: 1,
   /** exactly this many goalkeepers among the starters */
   goalkeepers: 1,
-  formations: ["2-1-1", "1-2-1", "1-1-2"] as FormationCode[],
-  defaultFormation: "2-1-1" as FormationCode,
+  formations: [FIXED_FORMATION] as FormationCode[],
+  defaultFormation: FIXED_FORMATION,
   budget: 55,
 } as const;
 
@@ -75,7 +81,7 @@ export interface MyTeam {
   rules: TeamRules;
 }
 
-/** "2-1-1" -> starter positions in pitch order (GK first). */
+/** "1-2-1" -> starter positions in pitch order (GK first). */
 export function formationPositions(code: FormationCode, goalkeepers = 1): Position[] {
   const [def, mid, att] = code.split("-").map(Number) as [number, number, number];
   return [...Array<Position>(goalkeepers).fill("GK"), ...Array<Position>(def).fill("DEF"), ...Array<Position>(mid).fill("MID"), ...Array<Position>(att).fill("ATT")];

@@ -54,11 +54,11 @@ const asSquadPlayer = (p: Player): SquadPlayer => ({
 /**
  * Can this player be signed under the team's league rules (`team.rules`, never SQUAD_RULES)?
  *
- * Any squad member can be the one who goes out — a defender for a midfielder, a sub for a striker —
- * as long as the squad still has its keeper and a player in every outfield line afterwards. The
- * formation then follows on its own (`formationAfter`). `outId` is the manager's pick; leave it
- * `undefined` to let the app suggest the most sensible swap (like-for-like first, cheapest that
- * the sale can afford).
+ * The formation is fixed (1-2-1), so a starter can only be replaced by a player from the same
+ * line; the substitute slot is position-free. The resulting XI is always validated, and the
+ * formation after the swap is reported (`formationAfter`). `outId` is the manager's pick; leave it
+ * `undefined` to let the app suggest the most sensible swap (like-for-like first, then the bench,
+ * cheapest that the sale can afford).
  */
 export function signingCheck(p: Player, team: MyTeam | null | undefined, outId?: string | null): SigningCheck {
   if (!team) return { kind: "blocked", reason: "Create your team on My team first." };

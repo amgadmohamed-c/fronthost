@@ -253,9 +253,9 @@ function Trend({ value, digits, label, unit = "" }: { value: number; digits: num
 }
 
 /**
- * "Who goes out?": every player in the squad, in pitch order. Anyone can be replaced by anyone, as long as
- * the squad keeps a keeper and a player in every line; rows that would break that are disabled and say why.
- * The formation chip shows the shape you get, so swapping a defender for a midfielder reads 2-1-1 → 1-2-1.
+ * "Who goes out?": every player in the squad, in pitch order. A starter can only be replaced by a
+ * player from the same line; the position-free sub can be replaced by anyone. Rows that would break
+ * that rule are disabled and say why, and the shape stays 1-2-1.
  */
 function SwapPicker({
   check,

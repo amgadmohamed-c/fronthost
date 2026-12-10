@@ -9,13 +9,13 @@ import { gsap, MOTION, useGSAP } from "./gsap";
 
 /**
  * Static showcase copy of the mock league's eyad team (landing never imports feature fixtures).
- * slot = card centre in pitch units (50 x 70, attacking up), 2-1-1.
+ * slot = card centre in pitch units (50 x 70, attacking up), 1-2-1.
  */
 const FIVE = [
   { name: "Omar", position: "GK", rating: 6.8, price: 6.8, pointsPerGame: 10.0, slot: [25, 61], fan: -1 },
-  { name: "Amgad", position: "DEF", rating: 6.6, price: 9.24, pointsPerGame: 8.0, slot: [13, 44], fan: -2 },
-  { name: "Belal", position: "DEF", rating: 4.3, price: 6.02, pointsPerGame: 6.17, slot: [37, 44], fan: 2 },
-  { name: "Bahr", position: "MID", rating: 9.6, price: 14.4, pointsPerGame: 9.71, slot: [25, 27], fan: 0, captain: true },
+  { name: "Belal", position: "DEF", rating: 4.3, price: 6.02, pointsPerGame: 6.17, slot: [25, 44], fan: -2 },
+  { name: "3wad", position: "MID", rating: 6.1, price: 9.15, pointsPerGame: 6.2, slot: [37, 27], fan: 2 },
+  { name: "Bahr", position: "MID", rating: 9.6, price: 14.4, pointsPerGame: 9.71, slot: [13, 27], fan: 0, captain: true },
   { name: "Mando", position: "ATT", rating: 8.8, price: 12.32, pointsPerGame: 9.86, slot: [25, 10], fan: 1 },
 ] as const;
 const CAPTAIN = 3;
@@ -28,7 +28,7 @@ const BALL = 0.12; // ball diameter on the centre spot, share of stage width
 
 /**
  * Chapter 1 (pinned, scrubbed): the ball lands on the centre spot, flips into Bahr's card, four cards fan
- * out from behind it, then all five spread onto the pitch as a 2-1-1. The ball pops back out at Bahr's feet.
+ * out from behind it, then all five spread onto the pitch as a 1-2-1. The ball pops back out at Bahr's feet.
  */
 export function BuildFive() {
   const root = useRef<HTMLElement>(null);
@@ -103,7 +103,7 @@ export function BuildFive() {
           className="five-stage relative mx-auto w-full max-w-[min(343px,calc((100svh-18rem)*50/70))] lg:w-[min(460px,calc((100svh-6rem)*50/70))] lg:max-w-none"
           style={{ aspectRatio: `${W} / ${H}`, perspective: "1100px" }}
           role="group"
-          aria-label="Your five in a 2-1-1: Omar in goal, Amgad and Belal in defence, Bahr in midfield as captain, Mando up front"
+          aria-label="Your five in a 1-2-1: Omar in goal, Belal in defence, 3wad and Bahr in midfield with Bahr as captain, Mando up front"
         >
           <div className="five-pitch absolute inset-0 overflow-hidden rounded-panel border border-pitch-line">
             <Pitch draw={false} />
@@ -123,13 +123,13 @@ export function BuildFive() {
               style={{ left: `${(p.slot[0] / W) * 100}%`, top: `${(p.slot[1] / H) * 100}%`, width: `${BIG * 100}%`, marginLeft: `${-BIG * 50}%`, marginTop: `${-BIG * 70}%`, transform: `scale(${SLOT_SCALE})`, zIndex: i === CAPTAIN ? 6 : 5 - Math.abs(p.fan) }}
             />
           ))}
-          <BallStop id="five-captain" className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${(31.5 / W) * 100}%`, top: `${(36 / H) * 100}%`, width: "5.5%" }} />
+          <BallStop id="five-captain" className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${(19.5 / W) * 100}%`, top: `${(36 / H) * 100}%`, width: "5.5%" }} />
         </div>
 
         <dl className="grid grid-cols-3 gap-3 lg:grid-cols-1 lg:gap-7">
           <div className={stat}>
             <dt className="text-[0.6875rem] font-medium tracking-[0.06em] text-muted uppercase sm:text-[0.75rem]">Formation</dt>
-            <dd className="mt-1 font-display text-xl font-bold tabular-nums sm:text-3xl">2-1-1</dd>
+            <dd className="mt-1 font-display text-xl font-bold tabular-nums sm:text-3xl">1-2-1</dd>
           </div>
           <div className={stat}>
             <dt className="text-[0.6875rem] font-medium tracking-[0.06em] text-muted uppercase sm:text-[0.75rem]">Budget</dt>

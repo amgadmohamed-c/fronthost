@@ -44,7 +44,9 @@ export function PositionPicker({ leagueId, sort }: { leagueId: string; sort: Pla
           <h1 id="picker-title" className="mt-1 font-display text-[clamp(1.75rem,5vw,2.75rem)] leading-none font-bold tracking-[-0.03em] italic">
             Who are we changing<span className="text-night-accent">…</span>
           </h1>
-          <p className="mt-2 max-w-prose text-sm text-muted">Tap a player to replace them with anyone, in any line. Your formation adjusts on its own.</p>
+          <p className="mt-2 max-w-prose text-sm text-muted">
+            Tap a starter to replace them with another player in the same line, or the sub with anyone. Your {team?.rules.formation ?? "1-2-1"} shape stays fixed.
+          </p>
         </div>
         <BudgetMeter team={team} pending={teamPending} />
       </header>
@@ -112,7 +114,7 @@ function SquadBoard({ team, href }: { team: MyTeam; href: (position: string, out
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2">
               {seats.map((slot) => (
                 <li key={slot.id} className="animate-rise stagger" style={stagger(n++)}>
-                  <SeatCard slot={slot} captain={slot.player?.id === team.captainId} href={slot.player ? href("ALL", slot.player.id) : href(line)} />
+                  <SeatCard slot={slot} captain={slot.player?.id === team.captainId} href={slot.player ? href(slot.player.position, slot.player.id) : href(line)} />
                 </li>
               ))}
             </ul>

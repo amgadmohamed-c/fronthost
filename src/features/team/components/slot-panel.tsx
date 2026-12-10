@@ -189,7 +189,11 @@ function PlayerPanel({
           )}
         </section>
 
-        <Link href={`/leagues/${leagueId}/market?position=ALL&out=${p.id}`} className={buttonStyles({ variant: "secondary", size: "lg" })}>
+        {/* A starter is replaced like for like; the position-free sub can be replaced by anyone. */}
+        <Link
+          href={`/leagues/${leagueId}/market?position=${sub ? "ALL" : p.position}&out=${p.id}`}
+          className={buttonStyles({ variant: "secondary", size: "lg" })}
+        >
           <Search aria-hidden className="size-4" /> Find a replacement
         </Link>
         {!editable && (

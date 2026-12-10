@@ -15,12 +15,12 @@ const p = (handle: string, position: SquadPlayer["position"], price: number, rat
 });
 
 // Same ids as the players market so links line up (in the real API the team endpoint embeds these).
-// Requested khedr (DEF) + farghal (sub) came to 61.68 > 55, so belal and 3bassy keep it legal.
+// The fixed shape is 1 GK · 1 DEF · 2 MID · 1 ATT, with a position-free sub, all inside 55.00.
 const starting = [
   p("omar", "GK", 6.8, 6.8, 4, 10.0),
-  p("amgad", "DEF", 9.24, 6.6, 6, 8.0),
   p("belal", "DEF", 6.02, 4.3, 6, 6.17),
   p("bahr", "MID", 14.4, 9.6, 7, 9.71),
+  p("3wad", "MID", 9.15, 6.1, 5, 6.2),
   p("mando", "ATT", 12.32, 8.8, 7, 9.86),
 ];
 const sub = p("3bassy", "GK", 4.8, 4.8, 4, 8.0);

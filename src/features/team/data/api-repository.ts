@@ -1,7 +1,7 @@
 import { ApiError, apiFetch, fromApiPosition, toApiPosition, type Dto } from "@/shared/api";
 import { budgetFromRemaining } from "../domain/budget";
 import { applySubstitution, buildLineup, canSwap, isLegalLineup, planSeat, roundMoney, substitutionBlockReason, swapBlockReason } from "../domain/lineup";
-import { canEditTeam, type FormationCode, type MyTeam, type Slot, type SquadPlayer, type TeamRules } from "../domain/types";
+import { canEditTeam, FIXED_FORMATION, type FormationCode, type MyTeam, type Slot, type SquadPlayer, type TeamRules } from "../domain/types";
 import type { CreateTeamInput, SignPlayerInput, SubstitutePlayerInput, TeamRepository } from "./repository";
 import { rememberCaptain, readCaptain } from "./captain-cache";
 import { forgetLineup, readLineup, rememberLineup, type LineupPick } from "./lineup-cache";
@@ -65,7 +65,10 @@ function toTeamRules(config: RulesDto): TeamRules {
     }
   // The app's own shape rule: never a line with zero outfield starters. A disabled or loose
   // server config still reads back as the three legal five-a-side shapes.
-  const formations = derived.filter((code) => code.split("-").every((n) => Number(n) >= 1));
+  const legal = derived.filter((code) => code.split("-").every((n) => Number(n) >= 1));
+  // The app plays one shape (1-2-1) and a position-free sub. When the league's constraints allow
+  // it, that is the only formation the UI offers, even if the server's ranges permit others.
+  const formations = legal.includes(FIXED_FORMATION) ? [FIXED_FORMATION] : legal;
 
   return {
     budget: config.budget.initialBudgetUnits,
@@ -73,8 +76,8 @@ function toTeamRules(config: RulesDto): TeamRules {
     subs: maxSubstitutes,
     goalkeepers,
     // Provisional; `toLineup` replaces it with the shape the live squad actually is.
-    formation: formations[0] ?? "2-1-1",
-    formations: formations.length ? formations : ["2-1-1", "1-2-1", "1-1-2"],
+    formation: formations[0] ?? FIXED_FORMATION,
+    formations: formations.length ? formations : [FIXED_FORMATION],
     freeTransfers: config.transfers.freeTransfersPerGameweek,
   };
 }
